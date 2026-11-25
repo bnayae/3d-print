@@ -186,3 +186,39 @@ def test_missing_credentials(tmp_path):
         with pytest.raises(BadInput) as ei:
             call()
         assert "printer.env" in ei.value.hint
+
+
+def _no_fragment(err, secret):
+    text = str(err) + " " + err.hint
+    for i in range(len(secret) - 3):
+        assert secret[i : i + 4] not in text
+
+
+@pytest.mark.parametrize("kind", ["http500", "nonjson", "apierror"])
+def test_secret_straddling_truncation_point_is_redacted(kind):
+    # Place the serial so it straddles char 200 of the *final message* for each path.
+    for offset in range(150, 230):
+        pad = "x" * offset
+
+        def handler(request, pad=pad):
+            if kind == "http500":
+                return httpx.Response(500, text=pad + "SN12345 CC98765 tail")
+            if kind == "nonjson":
+                return httpx.Response(200, text=pad + "SN12345 CC98765 tail")
+            return httpx.Response(200, json={"code": 1, "message": pad + "SN12345 CC98765"})
+
+        with pytest.raises(PrinterApiError) as ei:
+            client(handler).detail()
+        _no_fragment(ei.value, "SN12345")
+        _no_fragment(ei.value, "CC98765")
+
+
+def test_read_error_is_unreachable():
+    def handler(request):
+        raise httpx.ReadError("dropped SN12345", request=request)
+
+    with pytest.raises(PrinterUnreachable) as ei:
+        client(handler).detail()
+    assert "10.0.0.5:8898" in ei.value.hint
+    assert "Settings → Network" in ei.value.hint
+    assert "SN12345" not in str(ei.value)

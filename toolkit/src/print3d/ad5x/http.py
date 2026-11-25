@@ -113,7 +113,7 @@ class HttpClient:
         try:
             with httpx.Client(transport=self._transport, timeout=timeout) as client:
                 r = client.post(f"http://{where}{path}", **kwargs)
-        except (httpx.ConnectError, httpx.TimeoutException) as e:
+        except httpx.TransportError as e:
             raise PrinterUnreachable(
                 redact(f"Printer HTTP request failed ({where}): {e}", self.cfg),
                 hint=(
@@ -123,19 +123,19 @@ class HttpClient:
             ) from None
         if r.status_code >= 400:
             raise PrinterApiError(
-                redact(f"Printer returned HTTP {r.status_code} for {path}: {r.text[:200]}", self.cfg),
+                redact(f"Printer returned HTTP {r.status_code} for {path}: {r.text}", self.cfg)[:200],
                 hint=self._lan_hint(),
             )
         try:
             data = r.json()
         except ValueError:
             raise PrinterApiError(
-                redact(f"Printer sent a non-JSON reply for {path}: {r.text[:200]}", self.cfg),
+                redact(f"Printer sent a non-JSON reply for {path}: {r.text}", self.cfg)[:200],
                 hint=self._lan_hint(),
             ) from None
         if not isinstance(data, dict) or data.get("code", 0) != 0:
             raise PrinterApiError(
-                redact(f"Printer API error for {path}: {data}", self.cfg), hint=self._lan_hint()
+                redact(f"Printer API error for {path}: {data}", self.cfg)[:200], hint=self._lan_hint()
             )
         return data
 
