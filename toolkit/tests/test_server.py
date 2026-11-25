@@ -189,7 +189,6 @@ def test_read_tools(server, monkeypatch):
     assert "a" in call(server, "list_files")
     assert "PLA" in call(server, "file_tools", {"file_name": "a"})
     assert "list_files" in call(server, "file_tools", {"file_name": "zzz"})
-    assert "status" in call(server, "printer_status")
 
 
 def test_preflight_tool_returns_table(server, monkeypatch):
@@ -228,3 +227,79 @@ def test_errors_are_redacted(server, monkeypatch):
 def test_level_marked_unverified(server):
     d = {t.name: t.description for t in tools(server)}
     assert "unverified on firmware 3.1.8" in d["level"]
+
+
+def _cfg_with(server, monkeypatch, creds=True):
+    from print3d.config import PrinterConfig
+
+    cfg = PrinterConfig("h", "SERIAL123" if creds else "", "CODE456" if creds else "")
+    monkeypatch.setattr(server, "_cfg", lambda: cfg)
+
+
+def test_printer_status_without_creds_returns_tcp_data(server, monkeypatch):
+    _cfg_with(server, monkeypatch, creds=False)
+    tcp = FakeTcp()
+    monkeypatch.setattr(server, "_tcp", lambda: tcp)
+    monkeypatch.setattr(server, "_http", lambda: pytest.fail("HTTP used without creds"))
+    text = call(server, "printer_status")
+    assert tcp.commands == ["M115", "M105", "M119", "M27"]
+    assert "temperatures" in text and "detail unavailable" in text
+
+
+def test_printer_status_with_creds_includes_detail(server, monkeypatch):
+    _cfg_with(server, monkeypatch)
+    monkeypatch.setattr(server, "_tcp", lambda: FakeTcp())
+    monkeypatch.setattr(server, "_http", lambda: FakeHttp())
+    text = call(server, "printer_status")
+    assert "temperatures" in text and '"status": "ready"' in text
+
+
+def test_printer_status_keeps_tcp_when_detail_fails(server, monkeypatch):
+    _cfg_with(server, monkeypatch)
+    monkeypatch.setattr(server, "_tcp", lambda: FakeTcp())
+
+    class Bad:
+        def detail(self):
+            raise PrinterUnreachable("x", hint="HTTP is down")
+
+    monkeypatch.setattr(server, "_http", lambda: Bad())
+    text = call(server, "printer_status")
+    assert "temperatures" in text and "detail unavailable: HTTP is down" in text
+
+
+def test_success_results_are_redacted(server, monkeypatch):
+    _cfg_with(server, monkeypatch)
+
+    class Leaky(FakeTcp):
+        def run(self, *commands):
+            return ["serial SERIAL123 code CODE456"] * len(commands)
+
+    class LeakyHttp(FakeHttp):
+        def detail(self):
+            return {"detail": {"sn": "SERIAL123"}}
+
+        def gcode_list(self):
+            return [{"gcodeFileName": "CODE456"}]
+
+    monkeypatch.setattr(server, "_tcp", lambda: Leaky())
+    monkeypatch.setattr(server, "_http", lambda: LeakyHttp())
+    for name, args in [("printer_status", {}), ("pause", {}), ("list_files", {}),
+                       ("send_gcode", {"command": "M115"})]:
+        text = call(server, name, args)
+        assert "SERIAL123" not in text and "CODE456" not in text, name
+
+
+@pytest.mark.parametrize("cmd", [
+    "M104 S999", "m109 S301", "M140 S111", "M190 S500", "M115\nM104 S999", "M105;M104 S200",
+])
+def test_send_gcode_rejects_limit_bypass(server, monkeypatch, cmd):
+    monkeypatch.setattr(server, "_tcp", lambda: pytest.fail("I/O attempted"))
+    text = call(server, "send_gcode", {"command": cmd})
+    assert "set_temperature" in text or "one command" in text
+
+
+def test_send_gcode_allows_in_range_heater(server, monkeypatch):
+    tcp = FakeTcp()
+    monkeypatch.setattr(server, "_tcp", lambda: tcp)
+    call(server, "send_gcode", {"command": "M104 S250"})
+    assert tcp.commands == ["M104 S250"]

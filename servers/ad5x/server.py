@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 from dataclasses import asdict
 from pathlib import Path
 
@@ -42,9 +43,13 @@ def _tcp():
     return TcpSession(_cfg())
 
 
-def _message(e: Print3dError) -> str:
-    text = str(e) + (f"\n{e.hint}" if e.hint else "")
+def _out(text: str) -> str:
+    """Every string a tool returns goes through here so secrets never leave."""
     return redact(text, _cfg())
+
+
+def _message(e: Print3dError) -> str:
+    return _out(str(e) + (f"\n{e.hint}" if e.hint else ""))
 
 
 def tool(description: str):
@@ -54,7 +59,7 @@ def tool(description: str):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             try:
-                return fn(*args, **kwargs)
+                return _out(fn(*args, **kwargs))
             except Print3dError as e:
                 return _message(e)
 
@@ -114,9 +119,26 @@ def _control(cmd: str, args: dict) -> str:
 
 
 # ----------------------------------------------------------------- read-only
-@tool("[read-only] Printer status: state, temperatures, progress, errors (the printer's detail reply).")
+@tool(
+    "[read-only] Printer status: firmware info, temperatures, state and progress over TCP, "
+    "plus the HTTP detail reply when credentials are configured."
+)
 def printer_status() -> str:
-    return json.dumps(_http().detail(), indent=2)
+    info, temps, state, progress = _tcp().run("M115", "M105", "M119", "M27")
+    parts = [
+        f"info:\n{info}",
+        f"temperatures:\n{temps}",
+        f"state:\n{state}",
+        f"progress:\n{progress}",
+    ]
+    if _cfg().has_http:
+        try:
+            parts.append("detail:\n" + json.dumps(_http().detail(), indent=2))
+        except Print3dError as e:
+            parts.append(f"detail unavailable: {e.hint or e}")
+    else:
+        parts.append("detail unavailable: no serial/check code configured")
+    return "\n\n".join(parts)
 
 
 @tool("[read-only] The four filament station (IFS) slots: material, colour and whether filament is present.")
@@ -291,8 +313,33 @@ def clear_plate() -> str:
     return _control("stateCtrl_cmd", {"action": "setClearPlatform"})
 
 
-@tool(f"[high-impact] Send a raw G-code/M-code line to the printer. {ASK}")
+_HEATER_LIMITS = {"M104": NOZZLE_MAX, "M109": NOZZLE_MAX, "M140": BED_MAX, "M190": BED_MAX}
+_S_VALUE = re.compile(r"\bS\s*(-?\d+(?:\.\d+)?)", re.IGNORECASE)
+
+
+def _check_gcode(command: str) -> None:
+    if "\n" in command or "\r" in command or ";" in command:
+        raise BadInput(
+            "Send exactly one command per call, without ';' or line breaks.",
+            hint="Call send_gcode once for each command.",
+        )
+    words = command.split()
+    limit = _HEATER_LIMITS.get(words[0].upper()) if words else None
+    if limit is not None:
+        m = _S_VALUE.search(command)
+        if m and not 0 <= float(m.group(1)) <= limit:
+            raise BadInput(
+                f"{words[0].upper()} target {m.group(1)} is outside 0..{limit} C.",
+                hint="Use set_temperature for heater targets; it enforces the printer's limits.",
+            )
+
+
+@tool(
+    "[high-impact] Send one raw G-code/M-code line to the printer (heater targets are "
+    f"range-checked; prefer set_temperature). {ASK}"
+)
 def send_gcode(command: str) -> str:
+    _check_gcode(command)
     return _tcp_command(command)
 
 
