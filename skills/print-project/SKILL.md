@@ -28,14 +28,17 @@ Always quote paths: project folders often contain spaces or Hebrew. Every comman
 
 ## Step 1: find the project
 
-1. If the user names a folder, or the current directory contains `PROJECT.md`, use it.
-2. Otherwise look for `PROJECT.md` in the current directory's immediate subfolders and offer the matches (most recently modified first, "(recommended)" on the top one).
-3. If this is a new idea, propose a folder name from the idea (short, no special characters beyond spaces) under the current directory, and run:
+Projects live under the **projects folder**: `PROJECTS_DIR` (env var or a line in `~/.config/3d-print/printer.env`), default `~/Documents/3d-print-projects`.
+
+1. If the user names an existing folder, or the current directory contains `PROJECT.md`, use it.
+2. Otherwise look for `PROJECT.md` in the projects folder (subfolders included, e.g. `greek-mythology/medusa-coin`) and offer the matches (most recently modified first, "(recommended)" on the top one).
+3. If this is a new idea, propose a folder name from the idea (short, no special characters beyond spaces; group folders like `greek-mythology/` are fine), or use the one the user gave, and run with that **relative** name so it lands under the projects folder:
 
    ```bash
-   uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp init "<dir>" --title "<title>"
+   uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp init "<group/name>" --title "<title>"
    ```
 
+   The JSON `outputs.dir` is the full path; use it from then on. An absolute path is used as-is.
    This creates `PROJECT.md`, `log.md`, `source/`, `preview/` and `print/`, and never overwrites existing files. Write the user's idea, in their words, into the **Brief** section.
 
 ## Step 2: read the state

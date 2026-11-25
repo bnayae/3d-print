@@ -1,4 +1,4 @@
-"""Printer configuration: ~/.config/3d-print/printer.env, overridden by env vars."""
+"""Configuration: ~/.config/3d-print/printer.env, overridden by env vars."""
 
 from __future__ import annotations
 
@@ -65,6 +65,15 @@ def load_printer_config(env: Mapping[str, str] = os.environ) -> PrinterConfig:
         serial=get("AD5X_SERIAL"),
         check_code=get("AD5X_CHECK_CODE"),
     )
+
+
+DEFAULT_PROJECTS_DIR = Path.home() / "Documents" / "3d-print-projects"
+
+
+def projects_dir(env: Mapping[str, str] = os.environ) -> Path:
+    """Root for print projects: $PROJECTS_DIR, else PROJECTS_DIR in printer.env, else the default."""
+    value = env.get("PROJECTS_DIR") or _read_env_file(home(env) / "printer.env").get("PROJECTS_DIR")
+    return Path(value).expanduser() if value else DEFAULT_PROJECTS_DIR
 
 
 def redact(text: str, cfg: PrinterConfig) -> str:

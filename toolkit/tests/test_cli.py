@@ -187,3 +187,17 @@ def test_unexpected_error_traceback_only_with_debug(capsys, monkeypatch, stl):
     monkeypatch.setenv("PRINT3D_DEBUG", "1")
     code, env, err = run(capsys, "inspect", stl)
     assert code == 3 and "Traceback" in err and "ZeroDivisionError" in err
+
+
+def test_init_relative_dir_goes_under_projects_dir(capsys, home, tmp_path, monkeypatch):
+    monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "projects"))
+    code, env, _ = run(capsys, "init", "greek-mythology/medusa-coin", "--title", "Medusa coin")
+    target = tmp_path / "projects" / "greek-mythology" / "medusa-coin"
+    assert code == 0 and env["outputs"]["dir"] == str(target)
+    assert (target / "PROJECT.md").is_file()
+
+
+def test_init_absolute_dir_is_used_as_is(capsys, home, tmp_path, monkeypatch):
+    monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "projects"))
+    code, env, _ = run(capsys, "init", tmp_path / "elsewhere")
+    assert code == 0 and env["outputs"]["dir"] == str(tmp_path / "elsewhere")

@@ -2,7 +2,7 @@
 
 From an idea to a print. Claude does the clicking; you do the hands-on parts and say OK.
 
-1. **Start.** Say "start a print project". Claude makes a folder with `PROJECT.md` (your brief, decisions, model source, status) and asks what you want to print.
+1. **Start.** Say "start a print project". Claude makes a folder in `~/Documents/3d-print-projects/` (sub-folders like `greek-mythology/medusa-coin` are fine) with `PROJECT.md` (your brief, decisions, model source, status) and asks what you want to print.
 2. **Get a model.** Put an STL in the project's `source/` folder. If you download one, Claude notes its licence and author in `PROJECT.md`. Claude checks that it fits the bed.
 3. **Colours and slots.** Claude reads the four printer slots and proposes which part uses which slot. You confirm, or load a spool where it says.
 4. **Slice.** Claude builds the sliced file and tells you the time and filament it needs (for example "2 h 10 min, 38 g").

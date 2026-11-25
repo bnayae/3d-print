@@ -10,6 +10,7 @@ import traceback
 from pathlib import Path
 
 from print3d import pipeline
+from print3d.config import projects_dir
 from print3d.errors import BadInput, Print3dError
 from print3d.inspect import inspect_file
 from print3d.projectdir import init_project
@@ -67,7 +68,10 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         t = setup_template(a.source, a.material)
         return {"material": t.material, "template": str(t.package_path), "orca_version": t.orca_version}, None
     if a.command == "init":
-        return {"dir": str(init_project(a.dir, a.title))}, None
+        # A relative folder name lands under the projects folder; an absolute path is used as-is.
+        target = a.dir.expanduser()
+        target = target if target.is_absolute() else projects_dir() / target
+        return {"dir": str(init_project(target, a.title))}, None
     if a.command == "inspect":
         return inspect_file(a.file), "trimesh mesh analysis"
     if a.command == "project":

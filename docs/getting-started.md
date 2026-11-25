@@ -12,6 +12,7 @@ Do this once, about 10 minutes. Install the plugin first (see the [README](../RE
    AD5X_SERIAL=your-serial-number
    AD5X_CHECK_CODE=your-check-code
    ```
+   Optional: add `PROJECTS_DIR=~/somewhere` to keep projects somewhere other than `~/Documents/3d-print-projects`.
 4. **Allow local network access** (macOS): System Settings → Privacy & Security → Local Network → turn on **Claude** (and your terminal or editor if listed). Restart Claude.
 5. **Close FlashPrint, OrcaSlicer's Device tab and the FlashForge phone app** whenever Claude works with the printer. The printer talks to one app at a time.
 

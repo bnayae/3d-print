@@ -1,4 +1,6 @@
-from print3d.config import PrinterConfig, home, load_printer_config, redact
+from pathlib import Path
+
+from print3d.config import PrinterConfig, home, load_printer_config, projects_dir, redact
 
 
 def test_env_overrides_file(tmp_path, monkeypatch):
@@ -36,3 +38,14 @@ def test_repr_hides_secrets():
 def test_redact():
     cfg = PrinterConfig("h", "SER1", "CC2")
     assert redact("sn=SER1 cc=CC2", cfg) == "sn=*** cc=***"
+
+
+def test_projects_dir_default_is_documents(tmp_path):
+    assert projects_dir({"PRINT3D_HOME": str(tmp_path)}) == Path.home() / "Documents" / "3d-print-projects"
+
+
+def test_projects_dir_from_file_then_env(tmp_path):
+    env = {"PRINT3D_HOME": str(tmp_path)}
+    (tmp_path / "printer.env").write_text("PROJECTS_DIR=~/prints\n")
+    assert projects_dir(env) == Path.home() / "prints"
+    assert projects_dir({**env, "PROJECTS_DIR": str(tmp_path / "x")}) == tmp_path / "x"
