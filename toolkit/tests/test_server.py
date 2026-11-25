@@ -290,16 +290,24 @@ def test_success_results_are_redacted(server, monkeypatch):
 
 
 @pytest.mark.parametrize("cmd", [
-    "M104 S999", "m109 S301", "M140 S111", "M190 S500", "M115\nM104 S999", "M105;M104 S200",
+    "M104 S999", "m109 S301", "M140 S111", "M190 S500", "M104 S200", "~M104 S999",
+    "~ M104 S999", "M104S999", "M104 T0S999", "M104 S+999", "M104 S1e3", "M104 S200 S999",
+    "M109 R999", "N10 M104 S999", "M0104 S999", "M104 S200*77", "  M140 S60", "M 104 S999",
 ])
-def test_send_gcode_rejects_limit_bypass(server, monkeypatch, cmd):
+def test_send_gcode_refuses_heater_commands(server, monkeypatch, cmd):
     monkeypatch.setattr(server, "_tcp", lambda: pytest.fail("I/O attempted"))
-    text = call(server, "send_gcode", {"command": cmd})
-    assert "set_temperature" in text or "one command" in text
+    assert "set_temperature" in call(server, "send_gcode", {"command": cmd})
 
 
-def test_send_gcode_allows_in_range_heater(server, monkeypatch):
+@pytest.mark.parametrize("cmd", ["M115\nM105", "M105;M104 S200", "M105\rM105"])
+def test_send_gcode_refuses_multiple_commands(server, monkeypatch, cmd):
+    monkeypatch.setattr(server, "_tcp", lambda: pytest.fail("I/O attempted"))
+    assert "one command" in call(server, "send_gcode", {"command": cmd})
+
+
+@pytest.mark.parametrize("cmd", ["M105", "G28", "M1050", "M115"])
+def test_send_gcode_passes_normal_commands(server, monkeypatch, cmd):
     tcp = FakeTcp()
     monkeypatch.setattr(server, "_tcp", lambda: tcp)
-    call(server, "send_gcode", {"command": "M104 S250"})
-    assert tcp.commands == ["M104 S250"]
+    call(server, "send_gcode", {"command": cmd})
+    assert tcp.commands == [cmd]

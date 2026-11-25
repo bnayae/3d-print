@@ -313,8 +313,9 @@ def clear_plate() -> str:
     return _control("stateCtrl_cmd", {"action": "setClearPlatform"})
 
 
-_HEATER_LIMITS = {"M104": NOZZLE_MAX, "M109": NOZZLE_MAX, "M140": BED_MAX, "M190": BED_MAX}
-_S_VALUE = re.compile(r"\bS\s*(-?\d+(?:\.\d+)?)", re.IGNORECASE)
+_HEATER_CODES = {104, 109, 140, 190}
+_LINE_NO = re.compile(r"^N\d+\s*")
+_CODE_WORD = re.compile(r"^([GMT])\s*0*(\d+)")
 
 
 def _check_gcode(command: str) -> None:
@@ -323,20 +324,18 @@ def _check_gcode(command: str) -> None:
             "Send exactly one command per call, without ';' or line breaks.",
             hint="Call send_gcode once for each command.",
         )
-    words = command.split()
-    limit = _HEATER_LIMITS.get(words[0].upper()) if words else None
-    if limit is not None:
-        m = _S_VALUE.search(command)
-        if m and not 0 <= float(m.group(1)) <= limit:
-            raise BadInput(
-                f"{words[0].upper()} target {m.group(1)} is outside 0..{limit} C.",
-                hint="Use set_temperature for heater targets; it enforces the printer's limits.",
-            )
+    norm = _LINE_NO.sub("", command.lstrip("~ \t").upper()).lstrip("~ \t")
+    m = _CODE_WORD.match(norm)
+    if m and m.group(1) == "M" and int(m.group(2)) in _HEATER_CODES:
+        raise BadInput(
+            "Use set_temperature to heat the nozzle or bed; it checks the safe limits.",
+            hint="send_gcode does not accept heater commands (M104, M109, M140, M190).",
+        )
 
 
 @tool(
-    "[high-impact] Send one raw G-code/M-code line to the printer (heater targets are "
-    f"range-checked; prefer set_temperature). {ASK}"
+    "[high-impact] Send one raw G-code/M-code line to the printer (heater commands are "
+    f"refused; use set_temperature). {ASK}"
 )
 def send_gcode(command: str) -> str:
     _check_gcode(command)
