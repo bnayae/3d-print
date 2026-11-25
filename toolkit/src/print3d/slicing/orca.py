@@ -26,7 +26,12 @@ class SliceResult:
 def find_orca(env=os.environ) -> Path:
     override = env.get("ORCA_SLICER")
     if override:
-        return Path(override)
+        path = Path(override)
+        if not path.is_file():
+            raise EnvironmentProblem(
+                f"ORCA_SLICER points to {override!r}, which is not an existing file", hint=INSTALL_HINT
+            )
+        return path
     if MAC_ORCA.exists():
         return MAC_ORCA
     found = shutil.which("orca-slicer")
@@ -42,17 +47,26 @@ def slice_project(project: Path, outdir: Path, timeout: int = 900, runner=subpro
     gcode = outdir / "plate_1.gcode"
     # Orca fails to write the project 3MF after slicing (non-zero exit); the target is
     # inside outdir so it never lands in the current directory.
+    gcode.unlink(missing_ok=True)  # never mistake a previous run's output for this one
+    log.unlink(missing_ok=True)
     cmd = [
         str(orca), "--slice", "0", "--outputdir", str(outdir),
         "--export-3mf", str(outdir / "unused.3mf"), str(project),
     ]
     try:
-        proc = runner(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout)
+        proc = runner(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", errors="replace", timeout=timeout,
+        )
     except subprocess.TimeoutExpired as e:
         partial = e.output.decode(errors="replace") if isinstance(e.output, bytes) else (e.output or "")
         log.write_text(partial, encoding="utf-8")
         raise EnvironmentProblem(
             f"slicing took longer than {timeout} s", hint=f"Log: {log}"
+        ) from e
+    except OSError as e:
+        raise EnvironmentProblem(
+            f"could not run OrcaSlicer at {orca}: {e}", hint=INSTALL_HINT
         ) from e
     output = proc.stdout or ""
     log.write_text(output, encoding="utf-8")

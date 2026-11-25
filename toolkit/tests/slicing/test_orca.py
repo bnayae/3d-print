@@ -39,13 +39,30 @@ class FakeRunner:
 
 
 @pytest.fixture
-def fake_orca(monkeypatch):
-    monkeypatch.setenv("ORCA_SLICER", "/opt/fake/orca")
-    return "/opt/fake/orca"
+def fake_orca(monkeypatch, tmp_path):
+    exe = tmp_path / "bin" / "orca"
+    exe.parent.mkdir()
+    exe.write_text("#!/bin/sh\n")
+    monkeypatch.setenv("ORCA_SLICER", str(exe))
+    return str(exe)
 
 
-def test_find_orca_env_override():
-    assert find_orca({"ORCA_SLICER": "/x/orca"}) == Path("/x/orca")
+def test_find_orca_env_override(tmp_path):
+    exe = tmp_path / "orca"
+    exe.write_text("")
+    assert find_orca({"ORCA_SLICER": str(exe)}) == exe
+
+
+def test_find_orca_env_override_missing_file(tmp_path):
+    with pytest.raises(EnvironmentProblem) as ei:
+        find_orca({"ORCA_SLICER": str(tmp_path / "nope")})
+    assert ei.value.exit_code == 3
+    assert "ORCA_SLICER" in str(ei.value) and "orcaslicer.com" in ei.value.hint
+
+
+def test_find_orca_env_override_is_directory(tmp_path):
+    with pytest.raises(EnvironmentProblem):
+        find_orca({"ORCA_SLICER": str(tmp_path)})
 
 
 def test_find_orca_missing(monkeypatch, tmp_path):
@@ -66,7 +83,7 @@ def test_slice_command_line(tmp_path, fake_orca):
         fake_orca, "--slice", "0", "--outputdir", str(outdir),
         "--export-3mf", str(outdir / "unused.3mf"), str(project),
     ]
-    assert kw["text"] is True and kw["timeout"] == 900
+    assert kw["encoding"] == "utf-8" and kw["errors"] == "replace" and kw["timeout"] == 900
     assert isinstance(res, SliceResult)
     assert (res.gcode, res.seconds, res.used_g, res.total_g) == (outdir / "plate_1.gcode", 3723, [3.0], 3.0)
     assert res.log == outdir / "slice.log"
@@ -86,6 +103,28 @@ def test_no_gcode_raises_with_log_tail(tmp_path, fake_orca):
         slice_project(tmp_path / "p.3mf", tmp_path / "out", runner=runner)
     assert "line 49" in ei.value.hint and "line 30" in ei.value.hint
     assert "line 29\n" not in ei.value.hint
+
+
+def test_stale_gcode_is_not_accepted(tmp_path, fake_orca):
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    (outdir / "plate_1.gcode").write_text(GCODE, encoding="utf-8")
+    (outdir / "slice.log").write_text("old log")
+    runner = FakeRunner(write_gcode=False, returncode=1, stdout="boom")
+    with pytest.raises(Print3dError):
+        slice_project(tmp_path / "p.3mf", outdir, runner=runner)
+    assert (outdir / "slice.log").read_text() == "boom"
+
+
+@pytest.mark.parametrize("exc", [FileNotFoundError("x"), PermissionError("x"), OSError("x")])
+def test_runner_oserror_becomes_environment_problem(tmp_path, fake_orca, exc):
+    def runner(args, **kw):
+        raise exc
+
+    with pytest.raises(EnvironmentProblem) as ei:
+        slice_project(tmp_path / "p.3mf", tmp_path / "out", runner=runner)
+    assert ei.value.exit_code == 3
+    assert "ORCA_SLICER" in ei.value.hint
 
 
 def test_timeout_raises_environment_problem(tmp_path, fake_orca):
