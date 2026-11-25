@@ -11,6 +11,8 @@ from print3d.slicing.project3mf import BUILD_VOLUME
 
 
 def inspect_file(path: Path) -> dict:
+    """Mesh stats. For our own project 3MFs triangle/volume counts may be inflated
+    (trimesh double-counts nested components); extents and fits_bed are unaffected."""
     path = Path(path)
     if not path.is_file():
         raise BadInput(f"No such file: {path}", hint="Give the path to an .stl or .3mf file.")

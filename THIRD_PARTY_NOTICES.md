@@ -10,6 +10,8 @@ installed from PyPI; none is copyleft-licensed.
 | numpy    | Numeric arrays for mesh processing   | BSD-3-Clause                |
 | pillow   | Image handling (thumbnails)          | MIT-CMU (HPND)              |
 | trimesh  | Mesh loading and analysis            | MIT                         |
+| networkx | Scene graphs when trimesh reads 3MF  | BSD-3-Clause                |
+| lxml     | XML parsing when trimesh reads 3MF   | BSD-3-Clause                |
 
 Transitive dependencies are checked by `toolkit/scripts/check_licenses.py`,
 which fails on GPL/AGPL and lists LGPL and unknown licences.

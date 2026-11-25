@@ -123,9 +123,12 @@ def build_all(
     bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
 ) -> dict:
     project = Path(project)
+    package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
+    # A failed build must not leave a previous run's results looking valid.
+    (project.parent / "build.json").unlink(missing_ok=True)
+    package.unlink(missing_ok=True)
     create_project(parts, filaments, material, project, bed_centre, title, overrides, warnings)
     res = slice_stage(project, project.parent / "slice")
-    package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
     package_stage(res.gcode, project, package)
     info = {
         "seconds": res.seconds,

@@ -152,3 +152,15 @@ def test_warnings_reach_envelope(capsys, template, home, stl, tmp_path):
     assert code == 0 and any("--bed-centre" in w for w in env["warnings"])
     code, env, _ = run(capsys, *args, "--bed-centre", "60,110")
     assert code == 0 and env["warnings"] == []
+
+
+def test_failed_build_removes_stale_outputs(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project",
+                        functools.partial(orca.slice_project, runner=FakeRunner(write_gcode=False, returncode=1)))
+    d = tmp_path / "print"
+    d.mkdir()
+    (d / "build.json").write_text("{}")
+    (d / "model.gcode.3mf").write_bytes(b"stale")
+    code, env, _ = run(capsys, "build", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "-o", d / "model.3mf")
+    assert code != 0 and env["ok"] is False
+    assert not (d / "build.json").exists() and not (d / "model.gcode.3mf").exists()
