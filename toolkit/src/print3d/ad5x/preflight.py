@@ -43,7 +43,8 @@ def _hex(colour: str) -> str:
 
 
 def _hash(colour: str) -> str:
-    return "#" + (colour or "").strip().lstrip("#").upper()
+    bare = (colour or "").strip().lstrip("#").upper()
+    return f"#{bare}" if bare else "(no colour)"
 
 
 def _ready_check(detail: dict) -> Check:

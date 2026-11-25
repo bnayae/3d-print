@@ -57,7 +57,8 @@ class HttpClient:
         if mappings:
             validate_mappings(mappings, len(mappings))
             # A single mapping still sends materialMappings (useMatlStation stays false):
-            # firmware behaviour for single-slot selection verified in the protocol spike.
+            # firmware behaviour for single-slot selection is NOT yet verified on firmware 3.1.8
+            # (protocol spike, Task 6); update this comment with the observed result.
             body["materialMappings"] = mappings_json(mappings)
             if len(mappings) > 1:
                 body["useMatlStation"] = True

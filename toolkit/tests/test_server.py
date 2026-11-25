@@ -359,6 +359,10 @@ REFUSED = [
     "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=350", "M105;M104 S200", "M105 ; hi",
     "M115\nM105", "M105\rM105", "G28 *71", "M105*20", "M1050", "G29", "M600", "G1 X10 G1 Y10",
     "G1 X1 M104 S300", "M105 foo", "", "~", "N M105",
+    # Non-ASCII look-alikes: int() reads Arabic-Indic digits as 105, the Kelvin sign folds to k.
+    "M١٠٥", "M1٠٥", "G1 K10", "N١ M105",
+    # Absurdly long numbers: int() would raise ValueError instead of a clean refusal.
+    "M" + "0" * 5000 + "105", "N" + "9" * 5000 + " M105",
 ]
 
 

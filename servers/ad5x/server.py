@@ -323,10 +323,12 @@ _ALLOWED_CODES = {
     "M25", "M26", "M106", "M107", "M400", "M18", "M84",
 }
 # [~] [N<digits>] <code> <param words>, spaces only; fullmatch so nothing can trail.
-_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+# re.ASCII: without it \d accepts Unicode digits (int() reads "M١٠٥" as 105) and IGNORECASE
+# folds the Kelvin sign to "k". Digit runs are capped so int() can never raise ValueError.
+_NUMBER = r"[+-]?(?:\d{1,8}(?:\.\d{0,8})?|\.\d{1,8})"
 _GCODE_LINE = re.compile(
-    rf"~?(?: *N\d+)? *(?P<code>[GM]0*\d+)(?:(?: +|(?<=\d))[A-FH-LO-SU-Z]{_NUMBER})* *",
-    re.IGNORECASE,
+    rf"~?(?: *N\d{{1,9}})? *(?P<code>[GM]\d{{1,5}})(?:(?: +|(?<=\d))[A-FH-LO-SU-Z]{_NUMBER})* *",
+    re.IGNORECASE | re.ASCII,
 )
 _GCODE_REFUSED = (
     "send_gcode only accepts a short list of safe movement and status commands. Heating goes "
