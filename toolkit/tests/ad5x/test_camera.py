@@ -58,3 +58,10 @@ def test_snapshot_frame_split_across_chunks_mid_marker():
 
     t = httpx.MockTransport(lambda request: httpx.Response(200, content=chunks()))
     assert snapshot(CFG, transport=t) == b"\xff\xd8abc\xff\xd9"
+
+
+def test_snapshot_without_host_is_bad_input():
+    from print3d.errors import BadInput
+
+    with pytest.raises(BadInput, match="No printer address configured"):
+        snapshot(PrinterConfig(host="", serial="", check_code=""), transport=transport(b""))

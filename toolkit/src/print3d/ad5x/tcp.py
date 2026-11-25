@@ -19,6 +19,7 @@ class TcpSession:
 
     def run(self, *commands: str) -> list[str]:
         """Open a control session, run commands one at a time, release control."""
+        self.cfg.require_host()
         try:
             return self._run(commands)
         except OSError as e:  # includes socket.timeout

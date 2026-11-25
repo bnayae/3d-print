@@ -76,7 +76,38 @@ def test_colour_mismatch():
     r = preflight(detail(slots=s), entry(), MAPS)
     c = check(r, "slot 2")
     assert not c.ok and not r.ok
-    assert "set_slot" in c.fix and "mapping" in c.fix
+    assert c.fix == (
+        "slot 2 has #FFFFFF PLA but tool 1 needs #067749 PLA — change the mapping or load that colour"
+    )
+
+
+def test_material_mismatch():
+    s = [
+        {"slotId": 1, "hasFilament": True, "materialName": "PLA", "materialColor": "#161616"},
+        {"slotId": 2, "hasFilament": True, "materialName": "PETG", "materialColor": "#067749"},
+    ]
+    r = preflight(detail(slots=s), entry(), MAPS)
+    c = check(r, "slot 2")
+    assert not c.ok and not r.ok
+    assert "PETG" in c.fix and "PLA" in c.fix and "tool 1" in c.fix
+
+
+def test_slot_colour_field_does_not_hide_mismatch():
+    """slot_colour is the slot's own colour; only tool_colour is the file's expectation."""
+    s = [
+        {"slotId": 1, "hasFilament": True, "materialName": "PLA", "materialColor": "#161616"},
+        {"slotId": 2, "hasFilament": True, "materialName": "PLA", "materialColor": "#FFFFFF"},
+    ]
+    maps = [MAPS[0], ToolMapping(1, 2, "PLA", "#067749", "#FFFFFF")]
+    assert not preflight(detail(slots=s), entry(), maps).ok
+
+
+def test_colour_compare_ignores_leading_hash():
+    s = [
+        {"slotId": 1, "hasFilament": True, "materialName": "pla", "materialColor": "161616"},
+        {"slotId": 2, "hasFilament": True, "materialName": "PLA", "materialColor": "#067749"},
+    ]
+    assert preflight(detail(slots=s), entry(), MAPS).ok
 
 
 def test_colour_compare_is_case_insensitive():

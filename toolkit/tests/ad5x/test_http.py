@@ -119,6 +119,29 @@ def test_print_gcode_single_colour_body():
     assert "materialMappings" not in seen["body"]
 
 
+def test_print_gcode_single_mapping_sends_materialmappings_without_station():
+    seen = {}
+
+    def handler(request):
+        seen["body"] = json.loads(request.content)
+        return ok(request)
+
+    client(handler).print_gcode("a.3mf", [ToolMapping(0, 3, "PLA", "#FF0000", "#FF0000")])
+    assert seen["body"]["useMatlStation"] is False
+    assert seen["body"]["materialMappings"][0]["slotId"] == 3
+    assert "gcodeToolCnt" not in seen["body"]
+
+
+def test_no_host_is_bad_input_before_any_request():
+    def handler(request):
+        raise AssertionError("request attempted")
+
+    cfg = PrinterConfig(host="", serial="S", check_code="C")
+    with pytest.raises(BadInput, match="No printer address configured") as ei:
+        client(handler, cfg).detail()
+    assert "AD5X_HOST" in str(ei.value) + ei.value.hint
+
+
 def test_print_gcode_rejects_invalid_mappings():
     m = four()
     m[0].slot_id = 9

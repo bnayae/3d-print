@@ -26,6 +26,7 @@ def snapshot(
     cfg: PrinterConfig, timeout: float = 8.0, transport: httpx.BaseTransport | None = None
 ) -> bytes:
     """Return the first complete JPEG frame (SOI..EOI) from the camera stream."""
+    cfg.require_host()
     where = f"{cfg.host}:{CAMERA_PORT}"
     buf = b""
     try:

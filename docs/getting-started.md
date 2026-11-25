@@ -6,7 +6,7 @@ Do this once, about 10 minutes. Install the plugin first (see the [README](../RE
 
 1. **Turn on LAN Only mode** on the printer (Settings → Network). It lets your computer control the printer over Wi-Fi, and it shows the **check code**.
 2. Note the printer's **IP address** (Settings → Network) and its **serial number** (Settings → About, or the label on the back).
-3. Create the file `~/.config/3d-print/printer.env` (keep it private, never share or commit it):
+3. Create the folder and the file `~/.config/3d-print/printer.env` (keep it private, never share or commit it). First run `mkdir -p ~/.config/3d-print`, then put this in the file:
    ```
    AD5X_HOST=192.168.1.50
    AD5X_SERIAL=your-serial-number

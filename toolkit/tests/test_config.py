@@ -8,9 +8,9 @@ def test_env_overrides_file(tmp_path, monkeypatch):
     assert cfg.host == "5.6.7.8"
 
 
-def test_file_used_and_default_host(tmp_path):
+def test_file_used_and_no_default_host(tmp_path):
     env = {"PRINT3D_HOME": str(tmp_path)}
-    assert load_printer_config(env).host == "192.168.1.50"
+    assert load_printer_config(env).host == ""
     (tmp_path / "printer.env").write_text(
         '# c\nAD5X_HOST=1.2.3.4\nAD5X_SERIAL="S1"\nAD5X_CHECK_CODE=\'C1\'\n'
     )

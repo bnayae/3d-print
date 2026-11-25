@@ -120,6 +120,68 @@ def test_start_print_builds_mappings_from_file_and_slots(server, monkeypatch):
     assert kw == {"leveling": True, "flow_calibration": False, "first_layer_inspection": False}
 
 
+def _file(tools):
+    return [{
+        "gcodeFileName": "a.gcode.3mf", "gcodeToolCnt": len(tools),
+        "gcodeToolDatas": [
+            {"toolId": i, "materialName": m, "materialColor": c} for i, (m, c) in enumerate(tools)
+        ],
+    }]
+
+
+class StationHttp(FakeHttp):
+    """Slots: 1 = white PLA, 2 = green PLA, 3 = green PETG."""
+
+    def detail(self):
+        slots = [("PLA", "#FFFFFF"), ("PLA", "#067749"), ("PETG", "#067749"), ("PLA", "#000000")]
+        return {"detail": {"status": "ready", "matlStationInfo": {"slotInfos": [
+            {"slotId": i + 1, "hasFilament": True, "materialName": m, "materialColor": c}
+            for i, (m, c) in enumerate(slots)]}}}
+
+
+def test_preflight_tool_fails_on_swapped_mapping(server, monkeypatch):
+    # tool 0 is green PLA, tool 1 is white PLA; the mapping swaps them.
+    http = StationHttp(_file([("PLA", "#067749"), ("PLA", "#FFFFFF")]))
+    monkeypatch.setattr(server, "_http", lambda: http)
+    swapped = call(server, "preflight", {
+        "file_name": "a.gcode.3mf", "mappings": [{"tool": 0, "slot": 1}, {"tool": 1, "slot": 2}]})
+    assert "❌" in swapped and "slot 1 has #FFFFFF PLA but tool 0 needs #067749 PLA" in swapped
+    right = call(server, "preflight", {
+        "file_name": "a.gcode.3mf", "mappings": [{"tool": 0, "slot": 2}, {"tool": 1, "slot": 1}]})
+    assert "Slot 1 (tool 1) | ✅" in right and "Slot 2 (tool 0) | ✅" in right
+
+
+def test_preflight_tool_fails_on_material_mismatch(server, monkeypatch):
+    http = StationHttp(_file([("PLA", "#067749")]))
+    monkeypatch.setattr(server, "_http", lambda: http)
+    text = call(server, "preflight", {"file_name": "a.gcode.3mf", "mappings": [{"tool": 0, "slot": 3}]})
+    assert "slot 3 has #067749 PETG but tool 0 needs #067749 PLA" in text
+
+
+def test_start_print_single_colour_requires_mapping(server, monkeypatch):
+    http = FakeHttp(_file([("PLA", "#000001")]))
+    monkeypatch.setattr(server, "_http", lambda: http)
+    text = call(server, "start_print", {"file_name": "a.gcode.3mf", "mappings": []})
+    assert "mapping" in text.lower() and '"tool"' in text and '"slot"' in text
+    assert not any(c[0] == "print_gcode" for c in http.calls)
+
+
+def test_start_print_single_colour_with_mapping_starts(server, monkeypatch):
+    http = FakeHttp(_file([("PLA", "#000002")]))
+    monkeypatch.setattr(server, "_http", lambda: http)
+    call(server, "start_print", {"file_name": "a.gcode.3mf", "mappings": [{"tool": 0, "slot": 2}]})
+    _, _, maps, _ = http.calls[-1]
+    assert [(m.tool_id, m.slot_id) for m in maps] == [(0, 2)]
+
+
+def test_start_print_zero_tools_refused(server, monkeypatch):
+    http = FakeHttp([{"gcodeFileName": "a.gcode.3mf", "gcodeToolCnt": 0}])
+    monkeypatch.setattr(server, "_http", lambda: http)
+    text = call(server, "start_print", {"file_name": "a.gcode.3mf", "mappings": []})
+    assert "3dp package" in text and "0 tools" in text
+    assert not any(c[0] == "print_gcode" for c in http.calls)
+
+
 def test_start_print_wrong_mapping_count_is_error_text(server, monkeypatch):
     http = FakeHttp([{"gcodeFileName": "a", "gcodeToolCnt": 2}])
     monkeypatch.setattr(server, "_http", lambda: http)
@@ -289,25 +351,35 @@ def test_success_results_are_redacted(server, monkeypatch):
         assert "SERIAL123" not in text and "CODE456" not in text, name
 
 
-@pytest.mark.parametrize("cmd", [
+REFUSED = [
     "M104 S999", "m109 S301", "M140 S111", "M190 S500", "M104 S200", "~M104 S999",
     "~ M104 S999", "M104S999", "M104 T0S999", "M104 S+999", "M104 S1e3", "M104 S200 S999",
     "M109 R999", "N10 M104 S999", "M0104 S999", "M104 S200*77", "  M140 S60", "M 104 S999",
+    "/M104 S300", "N1 N2 M104 S300", "M303 E0 S280", "M141 S60", "M191 S60", "M568 P0 S300",
+    "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=350", "M105;M104 S200", "M105 ; hi",
+    "M115\nM105", "M105\rM105", "G28 *71", "M105*20", "M1050", "G29", "M600", "G1 X10 G1 Y10",
+    "G1 X1 M104 S300", "M105 foo", "", "~", "N M105",
+]
+
+
+@pytest.mark.parametrize("cmd", REFUSED)
+def test_send_gcode_refuses_everything_off_the_allow_list(server, monkeypatch, cmd):
+    monkeypatch.setattr(server, "_tcp", lambda: pytest.fail("I/O attempted"))
+    text = call(server, "send_gcode", {"command": cmd})
+    assert "set_temperature" in text and "dedicated tools" in text
+
+
+@pytest.mark.parametrize("cmd", [
+    "M105", "G28", "G1 X10 Y10 F3000", "~M115", "m0105", "N5 M114", "~N5 G0 X-1.5 Y+2",
+    "G92 E0", "M106 S128", "M18", "G90", "M27",
 ])
-def test_send_gcode_refuses_heater_commands(server, monkeypatch, cmd):
-    monkeypatch.setattr(server, "_tcp", lambda: pytest.fail("I/O attempted"))
-    assert "set_temperature" in call(server, "send_gcode", {"command": cmd})
-
-
-@pytest.mark.parametrize("cmd", ["M115\nM105", "M105;M104 S200", "M105\rM105"])
-def test_send_gcode_refuses_multiple_commands(server, monkeypatch, cmd):
-    monkeypatch.setattr(server, "_tcp", lambda: pytest.fail("I/O attempted"))
-    assert "one command" in call(server, "send_gcode", {"command": cmd})
-
-
-@pytest.mark.parametrize("cmd", ["M105", "G28", "M1050", "M115"])
-def test_send_gcode_passes_normal_commands(server, monkeypatch, cmd):
+def test_send_gcode_passes_allow_listed_commands(server, monkeypatch, cmd):
     tcp = FakeTcp()
     monkeypatch.setattr(server, "_tcp", lambda: tcp)
     call(server, "send_gcode", {"command": cmd})
     assert tcp.commands == [cmd]
+
+
+def test_send_gcode_description_mentions_allow_list(server):
+    d = {t.name: t.description for t in tools(server)}["send_gcode"]
+    assert "set_temperature" in d and "allow" in d.lower()

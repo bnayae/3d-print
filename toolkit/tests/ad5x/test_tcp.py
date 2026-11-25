@@ -75,3 +75,10 @@ def test_tcp_connection_dropped_mid_session():
             TcpSession(cfg_for(fake), port=fake.port).run("M105")
         assert "closed the connection" in str(ei.value)
         assert "Settings → Network" in ei.value.hint
+
+
+def test_tcp_without_host_is_bad_input():
+    from print3d.errors import BadInput
+
+    with pytest.raises(BadInput, match="No printer address configured"):
+        TcpSession(PrinterConfig("", "S", "C")).run("M105")

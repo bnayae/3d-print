@@ -55,12 +55,12 @@ When the model has a mechanism (hinge, snap fit, thread, press fit, moving parts
 uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
   --part "<project>/source/body.stl:Body:1" \
   --part "<project>/source/lid.stl:Lid:2" \
-  --colour "#FFFFFF" --colour "#FF0000" \
+  --colour "<slot 1 materialColor>" --colour "<slot 2 materialColor>" \
   --material PLA \
   -o "<project>/print/<name>.3mf"
 ```
 
-- `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order.
+- `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`** (filament 1 gets the colour of the slot it maps to, and so on), so the colours stored in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
 - Optional: `--set key=value` for slicer overrides (e.g. `--set layer_height=0.12`), `--bed-centre X,Y` (default 110,110), `--title`.
 - Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g`, `total_g`, `tool_count`, `mapping`). Report time and grams in plain words.
 - Warning "Parts overlap the prime tower" → rebuild with `--bed-centre 100,100` (the prime tower is the small block that cleans the nozzle between colours).
@@ -113,7 +113,7 @@ Show a summary, then wait for an explicit OK:
 | Time / filament | about 2 h 10 min, 38 g |
 | Options | leveling on, first-layer inspection off |
 
-Then call `start_print(file_name, mappings, leveling, flow_calibration, first_layer_inspection)`. Pass the mapping always: without it the printer prints everything from slot 1. Use `leveling=true` for a first print on a new or freshly cleaned plate (the separate `level` tool is unverified on this firmware, so prefer this option).
+Then call `start_print(file_name, mappings, leveling, flow_calibration, first_layer_inspection)`. The mapping is required, even for a single-colour file; it tells the printer which slot to feed from. Use `leveling=true` for a first print on a new or freshly cleaned plate (the separate `level` tool is unverified on this firmware, so prefer this option).
 
 Verify: `printer_status` shows printing, and a `camera_snapshot` after a few minutes shows the first layer. Report, update **Status** in `PROJECT.md`, and hand over to `print-watch` for monitoring.
 

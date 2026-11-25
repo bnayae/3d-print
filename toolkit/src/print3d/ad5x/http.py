@@ -56,6 +56,8 @@ class HttpClient:
         }
         if mappings:
             validate_mappings(mappings, len(mappings))
+            # A single mapping still sends materialMappings (useMatlStation stays false):
+            # firmware behaviour for single-slot selection verified in the protocol spike.
             body["materialMappings"] = mappings_json(mappings)
             if len(mappings) > 1:
                 body["useMatlStation"] = True
@@ -97,6 +99,7 @@ class HttpClient:
 
     # ------------------------------------------------------------- plumbing
     def _need_creds(self) -> None:
+        self.cfg.require_host()
         if not self.cfg.has_http:
             raise BadInput(
                 "Printer serial number and check code are not configured.",

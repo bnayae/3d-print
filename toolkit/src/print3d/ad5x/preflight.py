@@ -38,6 +38,14 @@ class PreflightReport:
         return "\n".join(rows)
 
 
+def _hex(colour: str) -> str:
+    return (colour or "").strip().lstrip("#").lower()
+
+
+def _hash(colour: str) -> str:
+    return "#" + (colour or "").strip().lstrip("#").upper()
+
+
 def _ready_check(detail: dict) -> Check:
     status = detail.get("status") or "unknown"
     error = detail.get("errorCode") or ""
@@ -125,11 +133,15 @@ def preflight(detail: dict, file_entry: dict, mappings: list[ToolMapping]) -> Pr
                 Check(name, False, "no filament detected",
                       f"Insert {m.material} filament into slot {m.slot_id}.")
             )
-        elif s.colour.lower() != m.slot_colour.lower():
+        elif _hex(s.colour) != _hex(m.tool_colour) or s.material.strip().lower() != m.material.strip().lower():
+            # Compare what the FILE needs (tool_colour/material from gcodeToolDatas) with what the
+            # slot reports. m.slot_colour is the slot's own colour, so it must never be the reference.
+            have = f"{_hash(s.colour)} {s.material}"
+            need = f"{_hash(m.tool_colour)} {m.material}"
             checks.append(
-                Check(name, False, f"slot is {s.colour}, mapping expects {m.slot_colour}",
-                      f"Run set_slot to record the real colour for slot {m.slot_id}, "
-                      "or change the mapping to use the loaded filament.")
+                Check(name, False, f"slot {m.slot_id} has {have}, tool {m.tool_id} needs {need}",
+                      f"slot {m.slot_id} has {have} but tool {m.tool_id} needs {need} "
+                      "\u2014 change the mapping or load that colour")
             )
         else:
             checks.append(Check(name, True, f"{s.material} {s.colour}", None))

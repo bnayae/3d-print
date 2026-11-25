@@ -7,7 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
-DEFAULT_HOST = "192.168.1.50"
+from print3d.errors import BadInput
+
+NO_HOST_MESSAGE = "No printer address configured"
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,14 @@ class PrinterConfig:
     @property
     def has_http(self) -> bool:
         return bool(self.serial and self.check_code)
+
+    def require_host(self) -> None:
+        """Every network call starts here: there is deliberately no default address."""
+        if not self.host.strip():
+            raise BadInput(
+                f"{NO_HOST_MESSAGE} \u2014 set AD5X_HOST in ~/.config/3d-print/printer.env "
+                "(see docs/getting-started.md)"
+            )
 
     def __repr__(self) -> str:
         return f"PrinterConfig(host={self.host!r}, serial=***, check_code=***)"
@@ -51,7 +61,7 @@ def load_printer_config(env: Mapping[str, str] = os.environ) -> PrinterConfig:
         return env.get(key) or file_values.get(key) or default
 
     return PrinterConfig(
-        host=get("AD5X_HOST", DEFAULT_HOST),
+        host=get("AD5X_HOST"),
         serial=get("AD5X_SERIAL"),
         check_code=get("AD5X_CHECK_CODE"),
     )

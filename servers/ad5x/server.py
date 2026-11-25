@@ -238,7 +238,7 @@ def upload(local_path: str) -> str:
 
 @tool(
     "[high-impact] Start printing a stored file. mappings is a list of {tool, slot}; "
-    "required for multi-colour files (colours/materials are filled in automatically). "
+    "required for every file, single-colour ones too (colours/materials are filled in automatically). "
     f"{ASK}"
 )
 def start_print(
@@ -251,14 +251,19 @@ def start_print(
     http = _http()
     entry = _find_file(http, file_name)
     count = int(entry.get("gcodeToolCnt") or 0)
-    if count > 1 and not mappings:
+    if count < 1:
         raise BadInput(
-            f"{file_name} uses {count} tools, so a slot mapping is needed.",
-            hint="Pass mappings as a list of {tool, slot}; use file_tools and ifs_slots to choose.",
+            f"{file_name} reports 0 tools, so the printer cannot map its filaments.",
+            hint="Re-package the file with `3dp package` (or `3dp build`) so it carries tool and colour data.",
         )
-    built = _build_mappings(http, entry, mappings) if mappings else None
-    if built:
-        validate_mappings(built, count)
+    if not mappings:
+        raise BadInput(
+            f"{file_name} uses {count} tool(s), so a slot mapping is needed for each one.",
+            hint='Pass mappings as a list of {"tool": 0, "slot": 1} objects, one per tool; '
+            "use file_tools and ifs_slots to choose.",
+        )
+    built = _build_mappings(http, entry, mappings)
+    validate_mappings(built, count)
     http.print_gcode(
         file_name,
         built,
@@ -313,29 +318,39 @@ def clear_plate() -> str:
     return _control("stateCtrl_cmd", {"action": "setClearPlatform"})
 
 
-_HEATER_CODES = {104, 109, 140, 190}
-_LINE_NO = re.compile(r"^N\d+\s*")
-_CODE_WORD = re.compile(r"^([GMT])\s*0*(\d+)")
+_ALLOWED_CODES = {
+    "G0", "G1", "G28", "G90", "G91", "G92", "M105", "M114", "M115", "M119", "M27", "M24",
+    "M25", "M26", "M106", "M107", "M400", "M18", "M84",
+}
+# [~] [N<digits>] <code> <param words>, spaces only; fullmatch so nothing can trail.
+_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+_GCODE_LINE = re.compile(
+    rf"~?(?: *N\d+)? *(?P<code>[GM]0*\d+)(?:(?: +|(?<=\d))[A-FH-LO-SU-Z]{_NUMBER})* *",
+    re.IGNORECASE,
+)
+_GCODE_REFUSED = (
+    "send_gcode only accepts a short list of safe movement and status commands. Heating goes "
+    "through set_temperature (it checks the safe limits) and other commands go through the "
+    "dedicated tools (home, level, pause, resume, cancel, extrude, ...)."
+)
 
 
 def _check_gcode(command: str) -> None:
-    if "\n" in command or "\r" in command or ";" in command:
+    m = _GCODE_LINE.fullmatch(command)
+    code = m.group("code").upper() if m else ""
+    # strip leading zeros: M0105 -> M105
+    code = code[0] + str(int(code[1:])) if m else ""
+    if code not in _ALLOWED_CODES:
         raise BadInput(
-            "Send exactly one command per call, without ';' or line breaks.",
-            hint="Call send_gcode once for each command.",
-        )
-    norm = _LINE_NO.sub("", command.lstrip("~ \t").upper()).lstrip("~ \t")
-    m = _CODE_WORD.match(norm)
-    if m and m.group(1) == "M" and int(m.group(2)) in _HEATER_CODES:
-        raise BadInput(
-            "Use set_temperature to heat the nozzle or bed; it checks the safe limits.",
-            hint="send_gcode does not accept heater commands (M104, M109, M140, M190).",
+            "Refused: that command is not on the allow-list for send_gcode.", hint=_GCODE_REFUSED
         )
 
 
 @tool(
-    "[high-impact] Send one raw G-code/M-code line to the printer (heater commands are "
-    f"refused; use set_temperature). {ASK}"
+    "[high-impact] Send one allow-listed G-code line (G0, G1, G28, G90, G91, G92, M105, M114, "
+    "M115, M119, M27, M24, M25, M26, M106, M107, M400, M18, M84 with plain numeric parameters). "
+    "Everything else is refused: heating goes through set_temperature and other actions through "
+    f"the dedicated tools. {ASK}"
 )
 def send_gcode(command: str) -> str:
     _check_gcode(command)
