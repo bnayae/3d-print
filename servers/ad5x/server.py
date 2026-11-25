@@ -1,0 +1,300 @@
+"""MCP server `ad5x`: thin FastMCP wrappers over the print3d toolkit.
+
+Nothing here touches the printer at import time; config and clients are created
+per call so tests can replace `_cfg`, `_http` and `_tcp`.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+from mcp.server.fastmcp import FastMCP, Image
+
+from print3d.ad5x import camera as _camera
+from print3d.ad5x import preflight as _preflight
+from print3d.ad5x import station as _station
+from print3d.ad5x.http import HttpClient
+from print3d.ad5x.mapping import ToolMapping, validate_mappings
+from print3d.ad5x.tcp import TcpSession
+from print3d.config import load_printer_config, redact
+from print3d.errors import BadInput, Print3dError
+
+mcp = FastMCP("ad5x")
+
+ASK = "Ask the user first: explain what it does and why, then wait for OK."
+NOZZLE_MAX = 300
+BED_MAX = 110
+EXTRUDE_MAX = 50
+
+
+def _cfg():
+    return load_printer_config()
+
+
+def _http():
+    return HttpClient(_cfg())
+
+
+def _tcp():
+    return TcpSession(_cfg())
+
+
+def _message(e: Print3dError) -> str:
+    text = str(e) + (f"\n{e.hint}" if e.hint else "")
+    return redact(text, _cfg())
+
+
+def tool(description: str):
+    """Register an MCP tool whose Print3dError failures become plain text results."""
+
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            try:
+                return fn(*args, **kwargs)
+            except Print3dError as e:
+                return _message(e)
+
+        wrapper.__doc__ = description
+        return mcp.tool()(wrapper)
+
+    return deco
+
+
+def _inner(http) -> dict:
+    return http.detail().get("detail") or {}
+
+
+def _find_file(http, file_name: str) -> dict:
+    for entry in http.gcode_list():
+        if entry.get("gcodeFileName") == file_name:
+            return entry
+    raise BadInput(
+        f"No file named {file_name!r} on the printer.",
+        hint="Call list_files to see the exact file names.",
+    )
+
+
+def _build_mappings(http, entry: dict, mappings: list[dict]) -> list[ToolMapping]:
+    tool_data = {
+        int(d["toolId"]): d for d in entry.get("gcodeToolDatas") or [] if "toolId" in d
+    }
+    slot_colour = {s.slot: s.colour for s in _station.slots(_inner(http))}
+    built = []
+    for m in mappings:
+        try:
+            tool_id, slot_id = int(m["tool"]), int(m["slot"])
+        except (KeyError, TypeError, ValueError):
+            raise BadInput(
+                f"Bad mapping entry {m!r}.", hint='Use objects like {"tool": 0, "slot": 1}.'
+            )
+        d = tool_data.get(tool_id, {})
+        built.append(
+            ToolMapping(
+                tool_id=tool_id,
+                slot_id=slot_id,
+                material=d.get("materialName") or "PLA",
+                tool_colour=d.get("materialColor") or "",
+                slot_colour=slot_colour.get(slot_id, ""),
+            )
+        )
+    return built
+
+
+def _tcp_command(command: str) -> str:
+    return "\n".join(_tcp().run(command))
+
+
+def _control(cmd: str, args: dict) -> str:
+    _http().control(cmd, args)
+    return "Done."
+
+
+# ----------------------------------------------------------------- read-only
+@tool("[read-only] Printer status: state, temperatures, progress, errors (the printer's detail reply).")
+def printer_status() -> str:
+    return json.dumps(_http().detail(), indent=2)
+
+
+@tool("[read-only] The four filament station (IFS) slots: material, colour and whether filament is present.")
+def ifs_slots() -> str:
+    return json.dumps([asdict(s) for s in _station.slots(_inner(_http()))], indent=2)
+
+
+@tool("[read-only] Files stored on the printer, with tool counts and colours.")
+def list_files() -> str:
+    return json.dumps(_http().gcode_list(), indent=2)
+
+
+@tool("[read-only] Tools (colours/materials) a stored file uses. Needed to build the slot mapping.")
+def file_tools(file_name: str) -> str:
+    entry = _find_file(_http(), file_name)
+    return json.dumps(
+        {
+            "file": file_name,
+            "tool_count": entry.get("gcodeToolCnt"),
+            "tools": entry.get("gcodeToolDatas") or [],
+        },
+        indent=2,
+    )
+
+
+@mcp.tool()
+def camera_snapshot():
+    """[read-only] Take a JPEG snapshot from the printer camera."""
+    try:
+        return Image(data=_camera.snapshot(_cfg()), format="jpeg")
+    except Print3dError as e:
+        return _message(e)
+
+
+@tool(
+    "[read-only] Pre-print check of a stored file against the printer state and a slot mapping "
+    "(mappings: list of {tool, slot}; every tool in the file must be mapped)."
+)
+def preflight(file_name: str, mappings: list[dict]) -> str:
+    http = _http()
+    entry = _find_file(http, file_name)
+    built = _build_mappings(http, entry, mappings)
+    return _preflight.preflight(http.detail().get("detail") or {}, entry, built).table()
+
+
+# ------------------------------------------------------------------- routine
+@tool(f"[routine] Load filament from IFS slot 1-4 into the extruder and wait until done. {ASK}")
+def load_slot(slot: int) -> str:
+    r = _station.load_slot(_http(), slot)
+    return json.dumps(asdict(r), indent=2)
+
+
+@tool(f"[routine] Unload filament from IFS slot 1-4 and wait until done. {ASK}")
+def unload_slot(slot: int) -> str:
+    r = _station.unload_slot(_http(), slot)
+    return json.dumps(asdict(r), indent=2)
+
+
+@tool(f"[routine] Cancel a running filament load. {ASK}")
+def cancel_load() -> str:
+    _station.cancel_load(_http())
+    return "Load cancelled."
+
+
+@tool(f"[routine] Set the material (e.g. PLA) and colour (#RRGGBB) recorded for an IFS slot. {ASK}")
+def set_slot(slot: int, material: str, colour: str) -> str:
+    warnings = _station.set_slot(_http(), slot, material, colour)
+    return "\n".join(["Slot updated.", *warnings])
+
+
+@tool(f"[routine] Extrude (positive) or retract (negative) filament by mm, limited to -50..50. {ASK}")
+def extrude(mm: float) -> str:
+    if not -EXTRUDE_MAX <= mm <= EXTRUDE_MAX:
+        raise BadInput(
+            f"Extrude amount {mm} is outside -{EXTRUDE_MAX}..{EXTRUDE_MAX} mm.",
+            hint="Use a smaller amount.",
+        )
+    return _control("extrudeCtrl_cmd", {"axis": "E", "delta": mm})
+
+
+@tool(f"[routine] Home all axes. {ASK}")
+def home() -> str:
+    return _control("homingCtrl_cmd", {})
+
+
+@tool(f"[routine] Turn the printer light on or off. {ASK}")
+def set_light(on: bool) -> str:
+    return _control("lightControl_cmd", {"status": "open" if on else "close"})
+
+
+# --------------------------------------------------------------- high-impact
+@tool(f"[high-impact] Upload a local .gcode/.gcode.3mf file to the printer (does not start it). {ASK}")
+def upload(local_path: str) -> str:
+    _http().upload(Path(local_path), None)
+    return f"Uploaded {Path(local_path).name}."
+
+
+@tool(
+    "[high-impact] Start printing a stored file. mappings is a list of {tool, slot}; "
+    "required for multi-colour files (colours/materials are filled in automatically). "
+    f"{ASK}"
+)
+def start_print(
+    file_name: str,
+    mappings: list[dict],
+    leveling: bool = True,
+    flow_calibration: bool = False,
+    first_layer_inspection: bool = False,
+) -> str:
+    http = _http()
+    entry = _find_file(http, file_name)
+    count = int(entry.get("gcodeToolCnt") or 0)
+    if count > 1 and not mappings:
+        raise BadInput(
+            f"{file_name} uses {count} tools, so a slot mapping is needed.",
+            hint="Pass mappings as a list of {tool, slot}; use file_tools and ifs_slots to choose.",
+        )
+    built = _build_mappings(http, entry, mappings) if mappings else None
+    if built:
+        validate_mappings(built, count)
+    http.print_gcode(
+        file_name,
+        built,
+        leveling=leveling,
+        flow_calibration=flow_calibration,
+        first_layer_inspection=first_layer_inspection,
+    )
+    return f"Print of {file_name} started."
+
+
+@tool(f"[high-impact] Pause the running print. {ASK}")
+def pause() -> str:
+    return _tcp_command("M25")
+
+
+@tool(f"[high-impact] Resume a paused print. {ASK}")
+def resume() -> str:
+    return _tcp_command("M24")
+
+
+@tool(f"[high-impact] Cancel the running print. This cannot be undone. {ASK}")
+def cancel() -> str:
+    return _tcp_command("M26")
+
+
+@tool(
+    "[high-impact] Set a heater target: target is 'nozzle' (0-300 C) or 'bed' (0-110 C). "
+    f"{ASK}"
+)
+def set_temperature(target: str, celsius: int) -> str:
+    limits = {"nozzle": ("M104", NOZZLE_MAX), "bed": ("M140", BED_MAX)}
+    if target not in limits:
+        raise BadInput(f"Unknown heater {target!r}.", hint="Use 'nozzle' or 'bed'.")
+    code, top = limits[target]
+    if not 0 <= celsius <= top:
+        raise BadInput(
+            f"{target} temperature {celsius} is outside 0..{top} C.", hint=f"Use 0 to {top}."
+        )
+    return _tcp_command(f"{code} S{celsius}")
+
+
+@tool(
+    "[high-impact] Run bed levelling (G29). unverified on firmware 3.1.8 (protocol spike pending). "
+    f"{ASK}"
+)
+def level() -> str:
+    return _tcp_command("G29")
+
+
+@tool(f"[high-impact] Tell the printer the build plate has been cleared. {ASK}")
+def clear_plate() -> str:
+    return _control("stateCtrl_cmd", {"action": "setClearPlatform"})
+
+
+@tool(f"[high-impact] Send a raw G-code/M-code line to the printer. {ASK}")
+def send_gcode(command: str) -> str:
+    return _tcp_command(command)
+
+
+if __name__ == "__main__":
+    mcp.run()

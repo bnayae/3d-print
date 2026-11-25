@@ -1,0 +1,230 @@
+"""MCP server tests. The server lives outside the package, so load it by path."""
+
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from print3d.errors import PrinterUnreachable
+
+SERVER = Path(__file__).resolve().parents[2] / "servers" / "ad5x" / "server.py"
+
+EXPECTED = {
+    "printer_status", "ifs_slots", "list_files", "file_tools", "camera_snapshot", "preflight",
+    "load_slot", "unload_slot", "cancel_load", "set_slot", "extrude", "home", "set_light",
+    "upload", "start_print", "pause", "resume", "cancel", "set_temperature", "level",
+    "clear_plate", "send_gcode",
+}
+ASK = "Ask the user first: explain what it does and why, then wait for OK."
+
+
+@pytest.fixture
+def server():
+    spec = importlib.util.spec_from_file_location("ad5x_server", SERVER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FakeHttp:
+    def __init__(self, files=None):
+        self.calls = []
+        self.files = files if files is not None else []
+
+    def detail(self):
+        return {"detail": {"status": "ready", "matlStationInfo": {"slotInfos": [
+            {"slotId": i, "hasFilament": True, "materialName": "PLA", "materialColor": f"#00000{i}"}
+            for i in range(1, 5)]}}}
+
+    def gcode_list(self):
+        return self.files
+
+    def control(self, cmd, args):
+        self.calls.append(("control", cmd, args))
+        return {"code": 0}
+
+    def print_gcode(self, file_name, mappings, **kw):
+        self.calls.append(("print_gcode", file_name, mappings, kw))
+        return {"code": 0}
+
+
+class FakeTcp:
+    def __init__(self):
+        self.commands = []
+
+    def run(self, *commands):
+        self.commands.extend(commands)
+        return ["ok"] * len(commands)
+
+
+def call(server, name, args=None):
+    out = asyncio.run(server.mcp.call_tool(name, args or {}))
+    content = out[0] if isinstance(out, tuple) else out
+    return "\n".join(c.text for c in content if hasattr(c, "text"))
+
+
+def tools(server):
+    return asyncio.run(server.mcp.list_tools())
+
+
+def test_tool_names(server):
+    assert {t.name for t in tools(server)} == EXPECTED
+
+
+def test_every_tool_declares_level(server):
+    for t in tools(server):
+        d = t.description
+        assert d.startswith(("[read-only]", "[routine]", "[high-impact]")), t.name
+        if not d.startswith("[read-only]"):
+            assert ASK in d, t.name
+
+
+def test_import_does_not_touch_printer(server):
+    assert server.mcp.name == "ad5x"
+
+
+def test_start_print_requires_mapping_for_multicolour(server, monkeypatch):
+    http = FakeHttp([{"gcodeFileName": "a.gcode.3mf", "gcodeToolCnt": 4}])
+    monkeypatch.setattr(server, "_http", lambda: http)
+    text = call(server, "start_print", {"file_name": "a.gcode.3mf", "mappings": []})
+    assert "mapping" in text.lower()
+    assert not any(c[0] == "print_gcode" for c in http.calls)
+
+
+def test_start_print_unknown_file_points_to_list_files(server, monkeypatch):
+    monkeypatch.setattr(server, "_http", lambda: FakeHttp([]))
+    text = call(server, "start_print", {"file_name": "nope", "mappings": []})
+    assert "list_files" in text
+
+
+def test_start_print_builds_mappings_from_file_and_slots(server, monkeypatch):
+    http = FakeHttp([{
+        "gcodeFileName": "a.gcode.3mf", "gcodeToolCnt": 2,
+        "gcodeToolDatas": [
+            {"toolId": 0, "materialName": "PETG", "materialColor": "#111111"},
+            {"toolId": 1, "materialName": "PLA", "materialColor": "#222222"},
+        ],
+    }])
+    monkeypatch.setattr(server, "_http", lambda: http)
+    call(server, "start_print", {
+        "file_name": "a.gcode.3mf",
+        "mappings": [{"tool": 0, "slot": 3}, {"tool": 1, "slot": 1}],
+    })
+    _, name, maps, kw = http.calls[-1]
+    assert [(m.tool_id, m.slot_id, m.material, m.tool_colour, m.slot_colour) for m in maps] == [
+        (0, 3, "PETG", "#111111", "#000003"),
+        (1, 1, "PLA", "#222222", "#000001"),
+    ]
+    assert kw == {"leveling": True, "flow_calibration": False, "first_layer_inspection": False}
+
+
+def test_start_print_wrong_mapping_count_is_error_text(server, monkeypatch):
+    http = FakeHttp([{"gcodeFileName": "a", "gcodeToolCnt": 2}])
+    monkeypatch.setattr(server, "_http", lambda: http)
+    text = call(server, "start_print", {"file_name": "a", "mappings": [{"tool": 0, "slot": 1}]})
+    assert "2 tool" in text
+    assert not any(c[0] == "print_gcode" for c in http.calls)
+
+
+def test_set_temperature_limits(server, monkeypatch):
+    def boom():
+        raise AssertionError("I/O attempted")
+
+    monkeypatch.setattr(server, "_tcp", boom)
+    assert "300" in call(server, "set_temperature", {"target": "nozzle", "celsius": 301})
+    assert "110" in call(server, "set_temperature", {"target": "bed", "celsius": 111})
+    assert "nozzle" in call(server, "set_temperature", {"target": "chamber", "celsius": 20})
+
+
+def test_set_temperature_sends_gcode(server, monkeypatch):
+    tcp = FakeTcp()
+    monkeypatch.setattr(server, "_tcp", lambda: tcp)
+    call(server, "set_temperature", {"target": "nozzle", "celsius": 215})
+    call(server, "set_temperature", {"target": "bed", "celsius": 60})
+    assert tcp.commands == ["M104 S215", "M140 S60"]
+
+
+def test_simple_tcp_commands(server, monkeypatch):
+    tcp = FakeTcp()
+    monkeypatch.setattr(server, "_tcp", lambda: tcp)
+    for n in ("pause", "resume", "cancel", "level"):
+        call(server, n)
+    call(server, "send_gcode", {"command": "M115"})
+    assert tcp.commands == ["M25", "M24", "M26", "G29", "M115"]
+
+
+def test_http_commands(server, monkeypatch):
+    http = FakeHttp()
+    monkeypatch.setattr(server, "_http", lambda: http)
+    call(server, "set_light", {"on": True})
+    call(server, "set_light", {"on": False})
+    call(server, "home")
+    call(server, "extrude", {"mm": 10})
+    call(server, "clear_plate")
+    assert http.calls == [
+        ("control", "lightControl_cmd", {"status": "open"}),
+        ("control", "lightControl_cmd", {"status": "close"}),
+        ("control", "homingCtrl_cmd", {}),
+        ("control", "extrudeCtrl_cmd", {"axis": "E", "delta": 10}),
+        ("control", "stateCtrl_cmd", {"action": "setClearPlatform"}),
+    ]
+
+
+def test_extrude_limits(server, monkeypatch):
+    http = FakeHttp()
+    monkeypatch.setattr(server, "_http", lambda: http)
+    assert "50" in call(server, "extrude", {"mm": 51})
+    assert "50" in call(server, "extrude", {"mm": -51})
+    assert http.calls == []
+
+
+def test_read_tools(server, monkeypatch):
+    http = FakeHttp([{"gcodeFileName": "a", "gcodeToolCnt": 1,
+                      "gcodeToolDatas": [{"toolId": 0, "materialName": "PLA", "materialColor": "#fff"}]}])
+    monkeypatch.setattr(server, "_http", lambda: http)
+    slots = json.loads(call(server, "ifs_slots"))
+    assert slots[0] == {"slot": 1, "has_filament": True, "material": "PLA", "colour": "#000001"}
+    assert "a" in call(server, "list_files")
+    assert "PLA" in call(server, "file_tools", {"file_name": "a"})
+    assert "list_files" in call(server, "file_tools", {"file_name": "zzz"})
+    assert "status" in call(server, "printer_status")
+
+
+def test_preflight_tool_returns_table(server, monkeypatch):
+    http = FakeHttp([{"gcodeFileName": "a", "gcodeToolCnt": 1,
+                      "gcodeToolDatas": [{"toolId": 0, "materialName": "PLA", "materialColor": "#000001"}]}])
+    monkeypatch.setattr(server, "_http", lambda: http)
+    text = call(server, "preflight", {"file_name": "a", "mappings": [{"tool": 0, "slot": 1}]})
+    assert "Every tool mapped" in text
+
+
+def test_errors_are_user_messages(server, monkeypatch):
+    class Down:
+        def run(self, *c):
+            raise PrinterUnreachable("no route", hint="Is the printer on and on the same Wi-Fi?")
+
+    monkeypatch.setattr(server, "_tcp", lambda: Down())
+    text = call(server, "pause")
+    assert "Is the printer on and on the same Wi-Fi?" in text
+    assert "Traceback" not in text
+
+
+def test_errors_are_redacted(server, monkeypatch):
+    from print3d.config import PrinterConfig
+
+    monkeypatch.setattr(server, "_cfg", lambda: PrinterConfig("h", "SERIAL123", "CODE456"))
+
+    class Down:
+        def run(self, *c):
+            raise PrinterUnreachable("bad SERIAL123", hint="code CODE456")
+
+    monkeypatch.setattr(server, "_tcp", lambda: Down())
+    text = call(server, "pause")
+    assert "SERIAL123" not in text and "CODE456" not in text
+
+
+def test_level_marked_unverified(server):
+    d = {t.name: t.description for t in tools(server)}
+    assert "unverified on firmware 3.1.8" in d["level"]
