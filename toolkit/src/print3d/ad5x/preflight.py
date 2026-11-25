@@ -59,6 +59,41 @@ def _ready_check(detail: dict) -> Check:
     return Check("Printer ready", True, "status ready, no error", None)
 
 
+def _file_tool_ids(file_entry: dict, tool_count: int) -> set[int]:
+    datas = file_entry.get("gcodeToolDatas") or []
+    ids = {int(d["toolId"]) for d in datas if "toolId" in d}
+    return ids or set(range(tool_count))
+
+
+def _mapping_check(file_entry: dict, tool_count: int, mappings: list[ToolMapping]) -> Check:
+    name = "Every tool mapped"
+    expected = _file_tool_ids(file_entry, tool_count)
+    given = [m.tool_id for m in mappings]
+    problems: list[str] = []
+    missing = sorted(expected - set(given))
+    unknown = sorted(set(given) - expected)
+    dupes = sorted({t for t in given if given.count(t) > 1})
+    if missing:
+        problems.append(f"missing tools {missing}")
+    if unknown:
+        problems.append(f"unknown tools {unknown}")
+    if dupes:
+        problems.append(f"duplicate tools {dupes}")
+    bad_tools = sorted({m.tool_id for m in mappings if not 0 <= m.tool_id <= 3})
+    if bad_tools:
+        problems.append(f"tool ids out of range 0-3: {bad_tools}")
+    bad_slots = sorted({m.slot_id for m in mappings if not 1 <= m.slot_id <= 4})
+    if bad_slots:
+        problems.append(f"slot ids out of range 1-4: {bad_slots}")
+    if problems:
+        return Check(
+            name, False, "; ".join(problems),
+            "Map every tool in the file to exactly one slot (tools 0-3, slots 1-4): "
+            + "; ".join(problems) + ".",
+        )
+    return Check(name, True, f"{len(expected)} tool(s) mapped", None)
+
+
 def preflight(detail: dict, file_entry: dict, mappings: list[ToolMapping]) -> PreflightReport:
     checks = [_ready_check(detail)]
 
@@ -72,6 +107,8 @@ def preflight(detail: dict, file_entry: dict, mappings: list[ToolMapping]) -> Pr
         )
     else:
         checks.append(Check("File has tool data", True, f"{tool_count} tool(s)", None))
+
+    checks.append(_mapping_check(file_entry, tool_count, mappings))
 
     by_slot = {s.slot: s for s in parse_slots(detail)}
     needed = sorted({m.slot_id for m in mappings})

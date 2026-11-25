@@ -48,3 +48,13 @@ def test_snapshot_stops_after_5mb():
     big = b"\xff\xd8" + b"a" * (6 * 1024 * 1024)  # never closes
     with pytest.raises(PrinterApiError):
         snapshot(CFG, transport=transport(big))
+
+
+def test_snapshot_frame_split_across_chunks_mid_marker():
+    def chunks():
+        yield b"..\xff"
+        yield b"\xd8abc\xff"
+        yield b"\xd9junk"
+
+    t = httpx.MockTransport(lambda request: httpx.Response(200, content=chunks()))
+    assert snapshot(CFG, transport=t) == b"\xff\xd8abc\xff\xd9"

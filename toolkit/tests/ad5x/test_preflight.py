@@ -98,3 +98,72 @@ def test_table_has_one_row_per_check():
     assert lines[0].startswith("| Check | Result | Detail | Fix |")
     assert len(lines) == 2 + len(r.checks)
     assert "❌" in r.table() and "✅" in r.table()
+
+
+def entry_n(n):
+    return {
+        "gcodeToolCnt": n,
+        "gcodeToolDatas": [
+            {"toolId": i, "materialColor": "#161616", "materialName": "PLA", "filamentWeight": 1.0, "slotId": 1}
+            for i in range(n)
+        ],
+    }
+
+
+def _mapped_fail(r):
+    c = check(r, "every tool mapped")
+    assert not c.ok and not r.ok
+    return c
+
+
+def test_four_tools_three_mappings_fails():
+    maps = [ToolMapping(i, 1, "PLA", "#161616", "#161616") for i in range(3)]
+    c = _mapped_fail(preflight(detail(), entry_n(4), maps))
+    assert "missing tools [3]" in c.fix
+
+
+def test_tool_without_mapping_fails():
+    maps = [MAPS[0], ToolMapping(2, 2, "PLA", "#067749", "#067749")]
+    e = entry()
+    e["gcodeToolDatas"][1]["toolId"] = 1
+    e["gcodeToolDatas"].append({"toolId": 2})
+    e["gcodeToolCnt"] = 3
+    c = _mapped_fail(preflight(detail(), e, maps))
+    assert "missing tools [1]" in c.fix
+
+
+def test_mapping_for_unknown_tool_fails():
+    maps = MAPS + [ToolMapping(2, 1, "PLA", "#161616", "#161616")]
+    c = _mapped_fail(preflight(detail(), entry(), maps))
+    assert "unknown tools [2]" in c.fix
+
+
+def test_duplicate_tool_ids_fail():
+    maps = [MAPS[0], ToolMapping(0, 2, "PLA", "#067749", "#067749")]
+    c = _mapped_fail(preflight(detail(), entry(), maps))
+    assert "duplicate" in c.fix
+
+
+def test_out_of_range_ids_fail():
+    maps = [ToolMapping(0, 1, "PLA", "#161616", "#161616"), ToolMapping(1, 5, "PLA", "#067749", "#067749")]
+    c = _mapped_fail(preflight(detail(), entry(), maps))
+    assert "slot ids out of range" in c.fix
+    maps = [ToolMapping(0, 1, "PLA", "#161616", "#161616"), ToolMapping(7, 2, "PLA", "#067749", "#067749")]
+    c = _mapped_fail(preflight(detail(), entry(), maps))
+    assert "out of range" in c.fix
+
+
+def test_single_tool_with_no_mapping_fails():
+    _mapped_fail(preflight(detail(), entry_n(1), []))
+
+
+def test_single_colour_with_one_mapping_passes():
+    r = preflight(detail(), entry_n(1), [MAPS[0]])
+    assert r.ok
+    assert r.needed_slots == [1] and r.needs_feed_test == [1]
+
+
+def test_tool_ids_fall_back_to_count_when_no_tool_datas():
+    e = {"gcodeToolCnt": 2}
+    assert preflight(detail(), e, MAPS).ok
+    assert not preflight(detail(), e, [MAPS[0]]).ok
