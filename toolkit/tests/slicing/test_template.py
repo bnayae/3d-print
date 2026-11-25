@@ -64,7 +64,7 @@ def test_material_uppercased(home, synthetic_template):
     assert t.package_path.parent.name == "PLA"
 
 
-@pytest.mark.parametrize("bad", ["../x", "PLA/../../..", "", "a/b", ".."])
+@pytest.mark.parametrize("bad", ["../x", "PLA/../../..", "", "a/b", "..", "PLA\n", "PLA\r\n", " PLA"])
 def test_material_rejects_path_tricks(home, synthetic_template, bad):
     with pytest.raises(BadInput) as e:
         setup_template(synthetic_template, bad)

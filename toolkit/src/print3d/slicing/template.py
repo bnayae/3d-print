@@ -22,7 +22,7 @@ _HOW_TO = (
     "Slice any small single-colour model in OrcaSlicer with the AD5X 0.4 profile, then "
     "File -> Export -> Export plate sliced file (.gcode.3mf)."
 )
-_MATERIAL_RE = re.compile(r"^[A-Z0-9][A-Z0-9_+-]*$")
+_MATERIAL_RE = re.compile(r"[A-Z0-9][A-Z0-9_+-]*")
 _VERSION_RE = re.compile(r'key="OrcaSlicer-Version"\s+value="([^"]*)"')
 
 
@@ -37,7 +37,7 @@ class Template:
 
 def _normalize(material: str) -> str:
     material = material.upper()
-    if not _MATERIAL_RE.match(material):
+    if not _MATERIAL_RE.fullmatch(material):
         raise BadInput(
             f"Invalid material name {material!r}",
             hint="Use letters, digits, '_', '+' or '-', e.g. PLA, PETG, PLA-CF.",
