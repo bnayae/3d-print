@@ -1,0 +1,140 @@
+"""Orchestration behind the `3dp` CLI: project 3MF + metadata, slice, package, build."""
+
+from __future__ import annotations
+
+import json
+import re
+import zipfile
+from pathlib import Path
+
+from print3d.errors import BadInput
+from print3d.slicing import orca
+from print3d.slicing.package import package_gcode
+from print3d.slicing.project3mf import Filament, Part, build_project
+from print3d.slicing.template import load_template
+
+META_NAME = "Metadata/print3d.json"
+_COLOUR_RE = re.compile(r"#[0-9A-Fa-f]{6}")
+
+
+def parse_part(spec: str) -> Part:
+    """`<stl>:<name>:<filament>`; the path may itself contain ':'."""
+    bits = spec.rsplit(":", 2)
+    if len(bits) != 3 or not bits[0] or not bits[1]:
+        raise BadInput(f"Bad --part {spec!r}", hint="Use --part <stl>:<name>:<filament>, e.g. --part body.stl:Body:1")
+    stl, name, fil = bits
+    try:
+        n = int(fil)
+    except ValueError:
+        raise BadInput(f"Bad --part {spec!r}: filament {fil!r} is not a number",
+                       hint="Use --part <stl>:<name>:<filament>, e.g. --part body.stl:Body:1") from None
+    path = Path(stl).expanduser()
+    if not path.is_file():
+        raise BadInput(f"No such STL: {path}", hint="Check the path in --part.")
+    return Part(path.resolve(), name, n)
+
+
+def parse_bed_centre(text: str) -> tuple[float, float]:
+    try:
+        x, y = (float(v) for v in text.split(","))
+    except ValueError:
+        raise BadInput(f"Bad --bed-centre {text!r}", hint="Use --bed-centre X,Y in mm, e.g. 110,110") from None
+    return (x, y)
+
+
+def parse_overrides(items: list[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            raise BadInput(f"Bad --set {item!r}", hint="Use --set key=value, e.g. --set layer_height=0.12")
+        out[key] = value
+    return out
+
+
+def make_filaments(colours: list[str], material: str) -> list[Filament]:
+    if not colours:
+        raise BadInput("No --colour given", hint="Give one --colour #RRGGBB per filament, in order.")
+    for c in colours:
+        if not _COLOUR_RE.fullmatch(c):
+            raise BadInput(f"Bad --colour {c!r}", hint="Use #RRGGBB, e.g. --colour #FF0000")
+    material = material.upper()
+    return [Filament(c, material) for c in colours]
+
+
+def create_project(
+    parts: list[Part], filaments: list[Filament], material: str, out: Path,
+    bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
+) -> Path:
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    template = load_template(material)
+    build_project(parts, filaments, template, out, bed_centre=bed_centre, title=title,
+                  overrides=overrides or None, warnings_out=warnings)
+    meta = {
+        "parts": [{"stl": str(p.stl), "name": p.name, "filament": p.filament} for p in parts],
+        "filaments": [{"colour": f.colour, "material": f.material} for f in filaments],
+        "material": material.upper(),
+        "bed_centre": list(bed_centre),
+        "title": title,
+    }
+    with zipfile.ZipFile(out, "a") as z:
+        z.writestr(META_NAME, json.dumps(meta, ensure_ascii=False, indent=2))
+    return out
+
+
+def read_meta(project: Path) -> dict:
+    try:
+        with zipfile.ZipFile(project) as z:
+            return json.loads(z.read(META_NAME))
+    except (OSError, zipfile.BadZipFile, KeyError, json.JSONDecodeError) as e:
+        raise BadInput(
+            f"{Path(project).name} has no usable {META_NAME} ({e.__class__.__name__})",
+            hint="Only projects made by `3dp project` or `3dp build` can be packaged.",
+        ) from e
+
+
+def slice_stage(project: Path, outdir: Path) -> orca.SliceResult:
+    if not Path(project).is_file():
+        raise BadInput(f"No such project: {project}", hint="Create one with `3dp project`.")
+    return orca.slice_project(Path(project), Path(outdir))
+
+
+def package_stage(gcode: Path, project: Path, out: Path) -> Path:
+    meta = read_meta(project)
+    if not Path(gcode).is_file():
+        raise BadInput(f"No such G-code file: {gcode}")
+    parts = []
+    for p in meta["parts"]:
+        if not Path(p["stl"]).is_file():
+            raise BadInput(f"Part STL no longer exists: {p['stl']}", hint="Restore the file or rebuild the project.")
+        parts.append(Part(Path(p["stl"]), p["name"], p["filament"]))
+    filaments = [Filament(f["colour"], f["material"]) for f in meta["filaments"]]
+    template = load_template(meta["material"])
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    name = meta.get("title") or Path(project).stem
+    package_gcode(Path(gcode), parts, filaments, template, out, name, bed_centre=tuple(meta["bed_centre"]))
+    return out
+
+
+def build_all(
+    parts: list[Part], filaments: list[Filament], material: str, project: Path,
+    bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
+) -> dict:
+    project = Path(project)
+    create_project(parts, filaments, material, project, bed_centre, title, overrides, warnings)
+    res = slice_stage(project, project.parent / "slice")
+    package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
+    package_stage(res.gcode, project, package)
+    info = {
+        "seconds": res.seconds,
+        "total_g": res.total_g,
+        "used_g": res.used_g,
+        "tool_count": len(filaments),
+        "mapping": [{"tool": i, "slot": i + 1} for i in range(len(filaments))],
+        "package": str(package),
+        "project": str(project),
+    }
+    (project.parent / "build.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    return info

@@ -1,0 +1,154 @@
+import functools
+import json
+import zipfile
+
+import pytest
+import trimesh
+
+from print3d import cli
+from print3d.slicing import orca
+from print3d.slicing.template import setup_template
+from fixtures_gen import make_synthetic_template
+from slicing.test_orca import GCODE, FakeRunner, fake_orca  # noqa: F401
+
+KEYS = {"ok", "command", "outputs", "warnings", "method", "assumptions"}
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("PRINT3D_HOME", str(tmp_path / "home"))
+    return tmp_path / "home"
+
+
+@pytest.fixture
+def template(home, tmp_path):
+    setup_template(make_synthetic_template(tmp_path / "gui" / "pkg.gcode.3mf"), "PLA")
+
+
+@pytest.fixture
+def stl(tmp_path):
+    d = tmp_path / "מודל: חלק"
+    d.mkdir()
+    p = d / "box.stl"
+    trimesh.creation.box(extents=[20, 20, 20]).export(p)
+    return p
+
+
+def run(capsys, *argv):
+    code = cli.main([str(a) for a in argv])
+    out = capsys.readouterr()
+    return code, json.loads(out.out), out.err
+
+
+def test_cli_envelope_shape(capsys, stl):
+    code, env, err = run(capsys, "inspect", stl)
+    assert code == 0 and err == ""
+    assert set(env) == KEYS
+    assert env["ok"] is True and env["command"] == "inspect"
+    assert env["method"] == "trimesh mesh analysis"
+    assert env["outputs"]["fits_bed"] is True
+
+
+def test_cli_bad_input_exit_2(capsys, tmp_path):
+    code, env, _ = run(capsys, "inspect", tmp_path / "nope.stl")
+    assert code == 2 and env["ok"] is False and env["outputs"] == {}
+    assert env["error"] and "hint" in env
+
+
+def test_cli_argparse_error_is_json(capsys):
+    code, env, err = run(capsys, "project", "--bogus")
+    assert code == 2 and env["ok"] is False and "usage" not in err
+    code, env, _ = run(capsys)
+    assert code == 2 and env["ok"] is False
+
+
+def test_cli_missing_template_exit_3(capsys, home, stl, tmp_path):
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:box:1", "--colour", "#FF0000", "-o", tmp_path / "p.3mf")
+    assert code == 3 and env["ok"] is False and "3dp setup" in env["hint"]
+
+
+def test_bad_part_spec(capsys, template, tmp_path):
+    code, env, _ = run(capsys, "project", "--part", "nocolons", "--colour", "#FF0000", "-o", tmp_path / "p.3mf")
+    assert code == 2 and "--part" in env["error"]
+    code, env, _ = run(capsys, "project", "--part", "a.stl:n:x", "--colour", "#FF0000", "-o", tmp_path / "p.3mf")
+    assert code == 2
+    code, env, _ = run(capsys, "project", "--part", "a.stl:n:1", "--colour", "#FF0000", "--set", "nokv",
+                       "-o", tmp_path / "p.3mf")
+    assert code == 2
+
+
+def test_setup_and_init(capsys, home, tmp_path):
+    pkg = make_synthetic_template(tmp_path / "gui" / "pkg.gcode.3mf")
+    code, env, _ = run(capsys, "setup", "--from", pkg, "--material", "pla")
+    assert code == 0 and env["outputs"]["material"] == "PLA"
+    code, env, _ = run(capsys, "init", tmp_path / "proj", "--title", "Vase")
+    assert code == 0 and (tmp_path / "proj" / "PROJECT.md").is_file()
+
+
+def test_project_stores_metadata_and_package_reads_it(capsys, template, stl, tmp_path, monkeypatch):
+    proj = tmp_path / "out dir" / "p.3mf"
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--bed-centre", "100,90", "--set", "layer_height=0.12", "-o", proj)
+    assert code == 0 and env["outputs"]["project"] == str(proj)
+    meta = json.loads(zipfile.ZipFile(proj).read("Metadata/print3d.json"))
+    assert meta["parts"] == [{"stl": str(stl.resolve()), "name": "Box", "filament": 1}]
+    assert meta["filaments"] == [{"colour": "#FF0000", "material": "PLA"}]
+    assert meta["bed_centre"] == [100.0, 90.0] and meta["material"] == "PLA"
+
+    gcode = tmp_path / "plate_1.gcode"
+    gcode.write_text(GCODE, encoding="utf-8")
+    out = tmp_path / "res.gcode.3mf"
+    code, env, _ = run(capsys, "package", gcode, "--project", proj, "-o", out)
+    assert code == 0, env.get("error")
+    assert zipfile.is_zipfile(out)
+    assert "Metadata/plate_1.gcode" in zipfile.ZipFile(out).namelist()
+
+
+def test_package_rejects_foreign_project(capsys, template, tmp_path):
+    foreign = tmp_path / "f.3mf"
+    with zipfile.ZipFile(foreign, "w") as z:
+        z.writestr("x", "y")
+    g = tmp_path / "g.gcode"
+    g.write_text("")
+    code, env, _ = run(capsys, "package", g, "--project", foreign, "-o", tmp_path / "o.gcode.3mf")
+    assert code == 2 and "print3d.json" in env["error"]
+
+
+def test_build_writes_build_json(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    code, env, _ = run(capsys, "build", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "-o", out)
+    assert code == 0, env.get("error")
+    bj = json.loads((tmp_path / "print" / "build.json").read_text())
+    assert bj["seconds"] == 3723 and bj["total_g"] == 3.0 and bj["used_g"] == [3.0]
+    assert bj["tool_count"] == 1 and bj["mapping"] == [{"tool": 0, "slot": 1}]
+    assert (tmp_path / "print" / "model.gcode.3mf").is_file()
+    assert bj["package"] == str(tmp_path / "print" / "model.gcode.3mf") and bj["project"] == str(out)
+    assert (tmp_path / "print" / "slice" / "plate_1.gcode").is_file()
+    assert env["outputs"]["package"] == bj["package"]
+
+
+def test_slice_default_outdir(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    proj = tmp_path / "pp" / "p.3mf"
+    run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "-o", proj)
+    code, env, _ = run(capsys, "slice", proj)
+    assert code == 0 and (tmp_path / "pp" / "slice" / "plate_1.gcode").is_file()
+    assert env["outputs"]["seconds"] == 3723
+
+
+def test_warnings_reach_envelope(capsys, template, home, stl, tmp_path):
+    pkg = home / "templates" / "PLA" / "template.gcode.3mf"
+    with zipfile.ZipFile(pkg) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    settings = json.loads(files["Metadata/project_settings.config"])
+    settings.update(wipe_tower_x="200", wipe_tower_y="100", prime_tower_width="35")
+    files["Metadata/project_settings.config"] = json.dumps(settings).encode()
+    with zipfile.ZipFile(pkg, "w") as z:
+        for n, b in files.items():
+            z.writestr(n, b)
+    args = ("project", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "--colour", "#00FF00", "-o", tmp_path / "p.3mf")
+    code, env, _ = run(capsys, *args, "--bed-centre", "215,110")
+    assert code == 0 and any("--bed-centre" in w for w in env["warnings"])
+    code, env, _ = run(capsys, *args, "--bed-centre", "60,110")
+    assert code == 0 and env["warnings"] == []

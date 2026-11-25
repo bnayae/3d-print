@@ -1,0 +1,104 @@
+"""`3dp`: argument parsing and the JSON envelope. Orchestration lives in print3d.pipeline."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from print3d import pipeline
+from print3d.errors import BadInput, Print3dError
+from print3d.inspect import inspect_file
+from print3d.projectdir import init_project
+from print3d.slicing.template import setup_template
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # argparse would print usage and exit 2 with no JSON
+        raise BadInput(message, hint=f"Run: {self.prog} --help")
+
+
+def _add_project_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--part", action="append", default=[], metavar="STL:NAME:FILAMENT", required=True)
+    p.add_argument("--colour", action="append", default=[], metavar="#RRGGBB", help="one per filament, in order")
+    p.add_argument("--material", default="PLA")
+    p.add_argument("--set", action="append", default=[], dest="overrides", metavar="KEY=VALUE")
+    p.add_argument("--bed-centre", default="110,110", metavar="X,Y")
+    p.add_argument("--title", default="")
+    p.add_argument("-o", "--out", required=True, type=Path)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = _Parser(prog="3dp", description="FlashForge AD5X slicing toolkit; prints one JSON envelope.")
+    sub = ap.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("setup", help="install an OrcaSlicer GUI export as the template for a material")
+    p.add_argument("--from", dest="source", required=True, type=Path)
+    p.add_argument("--material", default="PLA")
+    p = sub.add_parser("init", help="create a project folder")
+    p.add_argument("dir", type=Path)
+    p.add_argument("--title", default="")
+    p = sub.add_parser("inspect", help="analyse an STL or 3MF")
+    p.add_argument("file", type=Path)
+    _add_project_args(sub.add_parser("project", help="build an Orca project 3MF"))
+    p = sub.add_parser("slice", help="slice a project 3MF with OrcaSlicer")
+    p.add_argument("project", type=Path)
+    p.add_argument("-o", "--out", type=Path)
+    p = sub.add_parser("package", help="wrap sliced G-code into an AD5X .gcode.3mf")
+    p.add_argument("gcode", type=Path)
+    p.add_argument("--project", required=True, type=Path)
+    p.add_argument("-o", "--out", required=True, type=Path)
+    _add_project_args(sub.add_parser("build", help="project, slice and package in one go"))
+    return ap
+
+
+def _project_inputs(a):
+    parts = [pipeline.parse_part(s) for s in a.part]
+    filaments = pipeline.make_filaments(a.colour, a.material)
+    return (parts, filaments, a.material, a.out, pipeline.parse_bed_centre(a.bed_centre),
+            a.title, pipeline.parse_overrides(a.overrides))
+
+
+def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
+    """Returns (outputs, method)."""
+    if a.command == "setup":
+        t = setup_template(a.source, a.material)
+        return {"material": t.material, "template": str(t.package_path), "orca_version": t.orca_version}, None
+    if a.command == "init":
+        return {"dir": str(init_project(a.dir, a.title))}, None
+    if a.command == "inspect":
+        return inspect_file(a.file), "trimesh mesh analysis"
+    if a.command == "project":
+        args = _project_inputs(a)
+        return {"project": str(pipeline.create_project(*args, warnings))}, None
+    if a.command == "slice":
+        outdir = a.out or a.project.parent / "slice"
+        r = pipeline.slice_stage(a.project, outdir)
+        return {"gcode": str(r.gcode), "seconds": r.seconds, "used_g": r.used_g,
+                "total_g": r.total_g, "log": str(r.log)}, None
+    if a.command == "package":
+        return {"package": str(pipeline.package_stage(a.gcode, a.project, a.out))}, None
+    return pipeline.build_all(*_project_inputs(a), warnings), None  # build
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    command = argv[0] if argv and not argv[0].startswith("-") else ""
+    warnings: list[str] = []
+    try:
+        args = build_parser().parse_args(argv)
+        command = args.command
+        outputs, method = _run(args, warnings)
+        env = {"ok": True, "command": command, "outputs": outputs, "warnings": warnings,
+               "method": method, "assumptions": []}
+        code = 0
+    except Print3dError as e:
+        env = {"ok": False, "command": command, "outputs": {}, "warnings": warnings, "method": None,
+               "assumptions": [], "error": str(e), "hint": e.hint}
+        code = e.exit_code
+    print(json.dumps(env, ensure_ascii=False))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
