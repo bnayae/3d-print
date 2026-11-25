@@ -2,7 +2,7 @@ import pytest
 
 from print3d.ad5x import station
 from print3d.ad5x.station import SlotInfo, cancel_load, load_slot, set_slot, slots, unload_slot
-from print3d.errors import BadInput
+from print3d.errors import BadInput, PrinterUnreachable
 
 
 def state(action=0, step=0, error="", current_load=0):
@@ -26,6 +26,8 @@ class FakeHttp:
 
     def detail(self):
         s = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+        if isinstance(s, Exception):
+            raise s
         return {"code": 0, "detail": s}
 
     def control(self, cmd, args):
@@ -51,7 +53,7 @@ def run(fn, http, **kw):
 
 
 def test_load_sends_ms_cmd():
-    http = FakeHttp([state(1, 6)])
+    http = FakeHttp([state(1, 2), state(1, 6)])
     run(load_slot, http)
     assert http.calls == [("ms_cmd", {"action": 0, "slot": 4})]
 
@@ -81,7 +83,7 @@ def test_load_timeout():
 
 
 def test_unload_action_1():
-    http = FakeHttp([state(2, 6)])
+    http = FakeHttp([state(2, 4), state(2, 6)])
     r = run(unload_slot, http)
     assert http.calls == [("ms_cmd", {"action": 1, "slot": 4})]
     assert r.ok
@@ -162,3 +164,36 @@ def test_slots_without_station_is_empty():
 
 def test_constants():
     assert station.MATERIALS[0] == "PLA" and len(station.KNOWN_COLOURS) == 4
+
+
+def test_stale_step_6_is_ignored():
+    http = FakeHttp([state(1, 6), state(1, 6), state(1, 2), state(1, 3), state(1, 6)])
+    r = run(load_slot, http)
+    assert r.ok and r.steps == [2, 3, 6] and r.seconds >= 2
+
+
+def test_fast_finish_accepted_after_grace():
+    http = FakeHttp([state(1, 6)])
+    r = run(load_slot, http)
+    assert r.ok and r.seconds >= station.STALE_GRACE
+
+
+def test_stale_step_6_with_wrong_action_times_out():
+    http = FakeHttp([state(2, 6)])
+    r = run(load_slot, http, timeout=30)
+    assert not r.ok and r.error == "timeout"
+
+
+def test_transient_unreachable_is_tolerated():
+    boom = PrinterUnreachable("down", hint="check wifi")
+    http = FakeHttp([state(1, 2), boom, boom, state(1, 3), state(1, 6)])
+    r = run(load_slot, http)
+    assert r.ok and r.steps == [2, 3, 6]
+
+
+def test_persistent_unreachable_returns_result():
+    boom = PrinterUnreachable("down", hint="check wifi")
+    http = FakeHttp([state(1, 2), boom])
+    r = run(load_slot, http)
+    assert not r.ok and r.steps == [2] and "unreachable" in r.error and "check wifi" in r.error
+    assert http.calls == [("ms_cmd", {"action": 0, "slot": 4})]

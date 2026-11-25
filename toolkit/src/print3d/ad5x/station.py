@@ -11,13 +11,15 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from print3d.errors import BadInput
+from print3d.errors import BadInput, PrinterUnreachable
 
 ACTION_LOAD = 0
 ACTION_UNLOAD = 1
 ACTION_CANCEL = 2
 STEP_COMPLETE = 6
 SLOT_COUNT = 4
+MAX_POLL_FAILURES = 3  # consecutive unreachable polls tolerated
+STALE_GRACE = 5.0  # seconds before a step 6 with no earlier movement is trusted
 
 # Only the four colours known so far; replaced by the full 24 once the spike records them.
 KNOWN_COLOURS: tuple[str, ...] = ("#161616", "#067749", "#F98D33", "#FFFFFF")
@@ -76,15 +78,37 @@ def _run(http, action: int, slot: int, wait: bool, timeout: float, poll: float, 
     steps: list[int] = []
     if not wait:
         return LoadResult(slot, True, steps, 0.0, None)
+    moved = False  # saw a step other than 6 since the command, so a 6 is not left over
+    failures = 0
     while True:
-        d = _inner(http)
-        step = int((d.get("matlStationInfo") or {}).get("stateStep") or 0)
-        if step and (not steps or steps[-1] != step):
-            steps.append(step)
         elapsed = clock() - start
+        try:
+            d = _inner(http)
+            failures = 0
+        except PrinterUnreachable as e:
+            failures += 1
+            if failures >= MAX_POLL_FAILURES:
+                return LoadResult(
+                    slot, False, steps, elapsed,
+                    f"printer unreachable during operation: {e.hint or e}",
+                )
+            sleep(poll)
+            continue
+        info = d.get("matlStationInfo") or {}
+        step = int(info.get("stateStep") or 0)
+        elapsed = clock() - start
+        if step != STEP_COMPLETE:
+            moved = True
+        # A 6 may be left over from the previous operation. Trust it once we have seen
+        # movement, or after a grace window if the action field matches (fast finish).
+        done = step == STEP_COMPLETE and (
+            moved or (elapsed >= STALE_GRACE and info.get("stateAction") == action + 1)
+        )
+        if step and (step != STEP_COMPLETE or done) and (not steps or steps[-1] != step):
+            steps.append(step)
         if d.get("errorCode"):
             return LoadResult(slot, False, steps, elapsed, f"printer error {d['errorCode']}")
-        if step == STEP_COMPLETE:
+        if done:
             return LoadResult(slot, True, steps, elapsed, None)
         if elapsed >= timeout:
             return LoadResult(slot, False, steps, elapsed, "timeout")
