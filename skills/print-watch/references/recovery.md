@@ -1,5 +1,7 @@
 # Recovery playbooks
 
+**Retries:** a retry of a routine action may reuse the user's OK only when it follows immediately and nothing changed (same slot, same action). Any retry of a high-impact action (`start_print`, `cancel`, `clear_plate`, `pause`, `resume`, `set_temperature`, `level`, `upload`, `send_gcode`) needs a fresh summary and a fresh explicit OK.
+
 Each playbook: what it means (say it to the user in one or two plain sentences, in their language), what Claude checks with read-only tools, then the fix. Every physical step follows the pattern: recommend + why → one OK → act → verify → report. Tools are the ad5x MCP tools.
 
 ## Material run out with `hasFilament` true
@@ -33,7 +35,7 @@ Prevention: before every multi-colour print, feed-test each needed slot (prep-pr
 **What it means:** the printer accepts one controlling connection at a time. Another app (FlashPrint, OrcaSlicer's device tab, the FlashForge phone app) is holding it.
 
 1. Ask the user to close FlashPrint and OrcaSlicer (or its Device tab) and to close the FlashForge app on their phone, then wait about 30 seconds.
-2. Retry with a read-only call (`printer_status`), then repeat the action that failed (with its original OK; no new OK needed if nothing changed).
+2. Retry with a read-only call (`printer_status`), then repeat the action that failed under the retry rule at the top: a routine action may reuse its OK if retried right away with nothing changed; a high-impact action gets a fresh summary and a fresh OK.
 3. If it still fails: suggest a printer restart (hands-on: power off, 10 seconds, on) and retry.
 
 ## No route to host
@@ -76,4 +78,4 @@ If the error mentions the API or credentials instead, the printer may not be in 
 **What it means:** the print started without a slot mapping, so the printer used slot 1 for every tool.
 
 1. If still early, recommend `cancel` (high-impact) and the plate-clearing steps.
-2. Restart through prep-print Step 9, always passing `mappings` for every tool, after `preflight` with the same mapping.
+2. Restart through prep-print Step 10, always passing `mappings` for every tool, after `preflight` with the same mapping.

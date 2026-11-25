@@ -1,11 +1,13 @@
 ---
 name: prep-print
-description: This skill should be used when the user wants a model sliced, sent to or started on the FlashForge AD5X printer, e.g. "prepare for printing", "slice this", "print this", "send to printer", "start the print", "upload to the printer", "map colours to slots", or in Hebrew "הכן להדפסה", "תדפיס", "תדפיס את זה", "שלח למדפסת", "תחתוך את המודל", "תתחיל הדפסה". It builds the AD5X .gcode.3mf with the 3dp CLI, maps colours to IFS slots, asks the pre-print questions, uploads, runs preflight and feed tests, and starts the print after explicit confirmation.
+description: This skill should be used when the user has an existing model or file and wants it sliced, uploaded or printed on the FlashForge AD5X, e.g. "slice this", "print this model", "send to printer", "start the print", or in Hebrew "הכן להדפסה", "תדפיס את זה", "שלח למדפסת", "תתחיל הדפסה". It builds the .gcode.3mf with 3dp, maps colours to IFS slots, runs the pre-print checks and feed tests, and starts after explicit confirmation.
 ---
 
 # prep-print: from model to a started print
 
 Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots. Follow the steps in order; skip a step only when its answer is already known.
+
+This skill needs an existing model (STL in the project's `source/`) or a built `.gcode.3mf`. For a vague idea ("I want to print something") or to start or resume a project, use `print-project` first.
 
 ## Ground rules
 
@@ -17,7 +19,7 @@ Take parts (STL) from a project folder to a print running on the AD5X with the r
 ### The physical-action pattern (every routine or high-impact call)
 
 1. **Recommend and explain:** what, why (one sentence), what will happen, how long, any risk.
-2. **One clear OK** from the user. Routine actions may be batched under one OK ("feed-test slots 1–3"). High-impact actions (`upload`, `start_print`, `clear_plate`, `set_temperature`, `level`, `cancel`) need a summary first.
+2. **One clear OK** from the user. Routine actions may be batched under one OK ("feed-test slots 1–3"). High-impact actions (`upload`, `start_print`, `clear_plate`, `set_temperature`, `level`, `cancel`) need a summary first and their own explicit OK; an answer to a question or to another step never counts as that OK.
 3. **Act.**
 4. **Verify:** read the tool's result (load steps, status) and take a `camera_snapshot` where seeing helps.
 5. **Report** in plain words. On failure, use `print-watch`'s `references/recovery.md`.
@@ -68,17 +70,16 @@ Record the parameters and output paths in `PROJECT.md`.
 
 ## Step 5: pre-print questions
 
-Ask the questions in `references/preprint-questions.md` (plate clean, plate type, glue, home to watch the first layer, leveling). Ask them together in one message, each with its recommended answer pre-filled, skipping any already answered in this conversation or `PROJECT.md`.
+Ask the questions in `references/preprint-questions.md` (plate clean, plate type, glue, home to watch the first layer, leveling). Ask them together in one message, each with its recommended answer pre-filled, skipping any already answered in this conversation or `PROJECT.md`. These are questions only: the answers set the start options and remind the user to clean the plate, but they never trigger an action (in particular not `clear_plate`, which has its own step, Step 9).
 
 ## Step 6: upload (high-impact)
 
-1. Check `printer_status`. If its state is completed or cancelled, the plate must be cleared first: take a `camera_snapshot`, show it, ask the user to confirm the plate is physically empty, then `clear_plate`.
-2. Explain: "Upload copies `<name>.gcode.3mf` to the printer; it does not start printing." Get the OK, call `upload(local_path)` with the full `.gcode.3mf` path.
-3. Verify with `list_files` that the file is there (the printer lists only the 10 newest files) and with `file_tools(file_name)` that `tool_count` equals the build's `tool_count`. A tool count of 0 means the printer did not read the colours; rebuild instead of printing.
+1. Explain: "Upload copies `<name>.gcode.3mf` to the printer; it does not start printing." Get the OK, call `upload(local_path)` with the full `.gcode.3mf` path.
+2. Verify with `list_files` that the file is there (the printer lists only the 10 newest files) and with `file_tools(file_name)` that `tool_count` equals the build's `tool_count`. A tool count of 0 means the printer did not read the colours; rebuild instead of printing.
 
 ## Step 7: preflight
 
-Call `preflight(file_name, mappings)` with the mapping from Step 2, as a list of `{"tool": 0, "slot": 1}` objects (tool 0-based, slot 1-based; map **every** tool, including in a single-colour file). Show the table. Fix each ❌ by its "Fix" column before continuing.
+Call `preflight(file_name, mappings)` with the mapping from Step 2, as a list of `{"tool": 0, "slot": 1}` objects (tool 0-based, slot 1-based; map **every** tool, including in a single-colour file). Show the table. Fix each ❌ by its "Fix" column before continuing, except "Printer ready" failing because the state is completed or cancelled: that is handled in Step 9.
 
 ## Step 8: feed test (routine, one batched OK)
 
@@ -88,9 +89,20 @@ Call `preflight(file_name, mappings)` with the mapping from Step 2, as a list of
 2. Call `load_slot(slot)` for each needed slot. Check `ok` and `error` in the result, then take a `camera_snapshot` and look for the right colour at the nozzle.
 3. Report a short table: slot, colour, result. On a failure stop and use the recovery playbook in `print-watch` (`references/recovery.md`).
 
-For a single-colour print, one load of the mapped slot is enough.
+For a single-colour print, feed-test only the mapped slot, but it still needs its own routine one-line OK: explain ("I'll load slot 1; it heats the nozzle and pushes filament through, about 1–2 minutes. OK? (recommended)"), wait for the OK, then load and verify as above.
 
-## Step 9: start (high-impact)
+If a load is refused because the printer still shows a completed or cancelled job, do Step 9 first, then return here.
+
+## Step 9: clear the plate (high-impact, only if needed)
+
+This is the only step that calls `clear_plate`. Call `printer_status`; if the state is ready, skip this step. If it is completed or cancelled, the printer will not start until the plate is marked cleared:
+
+1. Explain: "The printer still remembers the last print. I'll mark the plate as cleared; if anything is still on the plate, the nozzle would crash into it."
+2. Take a `camera_snapshot` and show it.
+3. Ask the user to confirm, as a separate explicit OK, that the plate is **physically empty** (they removed the last print). Do not reuse an earlier answer such as the Step 5 plate question.
+4. Call `clear_plate`, then verify with `printer_status` that the state is ready.
+
+## Step 10: start (high-impact)
 
 Show a summary, then wait for an explicit OK:
 

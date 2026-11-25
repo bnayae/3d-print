@@ -8,7 +8,7 @@ Record the answers under **Decisions** in `PROJECT.md` so the next print does no
 
 - **Why:** a leftover print or a fingerprint (skin oil) is the most common reason the first layer does not stick.
 - **Recommended:** "Yes, I removed the last print and wiped the plate" (if it was not wiped recently: wash with warm water and dish soap, or wipe with isopropyl alcohol, and do not touch the print area afterwards).
-- **Claude's part:** take a `camera_snapshot` and show it. If `printer_status` shows a completed or cancelled job, the plate must also be marked cleared with `clear_plate` (high-impact): the user confirms the plate is physically empty, looking at the snapshot, before Claude calls it.
+- **Claude's part:** ask and record only. A "yes" here is not permission to call `clear_plate`; marking the plate cleared happens in prep-print Step 9, with its own camera snapshot and explicit confirmation.
 
 ## 2. Which plate is on the printer?
 
@@ -43,4 +43,4 @@ Record the answers under **Decisions** in `PROJECT.md` so the next print does no
 | Away, valuable print | `first_layer_inspection=true` |
 | New material or brand | `flow_calibration=true` (adds a few minutes; recommended only then) |
 
-Show the chosen options in the Step 9 summary of prep-print.
+Show the chosen options in the Step 10 summary of prep-print.

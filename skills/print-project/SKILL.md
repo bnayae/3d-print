@@ -1,11 +1,13 @@
 ---
 name: print-project
-description: This skill should be used when the user wants to start or resume a 3D print project, e.g. "start a print project", "new 3D print idea", "I want to print something", "continue my print project", "where was I with the print", "what's next for my project", or in Hebrew "פרויקט הדפסה חדש", "יש לי רעיון להדפסה", "אני רוצה להדפיס משהו", "נמשיך את הפרויקט", "איפה עצרנו בהדפסה". It is the entry point and router of the 3d-print plugin. It reads or creates the project folder and PROJECT.md, summarizes where things stand, and proposes the next stage.
+description: This skill should be used when the user has a new 3D print idea or wants to start or resume a print project, e.g. "start a print project", "new 3D print idea", "I have an idea for a print", "continue my print project", "where was I with the print", "what's next for my project", or in Hebrew "פרויקט הדפסה חדש", "יש לי רעיון להדפסה", "נמשיך את הפרויקט", "איפה עצרנו בהדפסה". It is the entry point and router of the 3d-print plugin. It reads or creates PROJECT.md, summarizes where things stand, and proposes the next stage.
 ---
 
 # print-project: start or resume a print project
 
 Entry point for every 3D print project on the FlashForge AD5X. Find the project, say where it stands in plain words, and propose one next stage. Do not do the stage's work here; hand off to the stage skill.
+
+When the user already has a model or sliced file and asks to print, slice or send it ("print this", "תדפיס את זה"), use `prep-print` instead; this skill is for ideas and for starting or resuming a project.
 
 ## Ground rules
 
