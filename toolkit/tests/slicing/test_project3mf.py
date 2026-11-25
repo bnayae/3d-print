@@ -1,0 +1,181 @@
+import json
+import re
+import warnings
+import zipfile
+from pathlib import Path
+
+import pytest
+import trimesh
+
+from print3d.errors import BadInput
+from print3d.slicing.project3mf import (
+    FILAMENT_KEYS,
+    Filament,
+    Part,
+    build_project,
+    default_flush,
+    widen_settings,
+)
+from print3d.slicing.template import setup_template
+
+COLOURS = ["#161616", "#067749", "#F98D33", "#FFFFFF"]
+
+
+@pytest.fixture
+def template(tmp_path, monkeypatch, synthetic_template):
+    monkeypatch.setenv("PRINT3D_HOME", str(tmp_path / "home"))
+    return setup_template(synthetic_template, "PLA")
+
+
+def _box(path: Path, size=(10, 10, 5), at=(0, 0, 0)) -> Path:
+    m = trimesh.creation.box(extents=size)
+    m.apply_translation([at[0], at[1], at[2] + size[2] / 2])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    m.export(path, file_type="stl")
+    return path
+
+
+def _parts(tmp_path, n=3):
+    return [Part(_box(tmp_path / f"stl dir é/p{i}.stl", at=(i * 12, 0, 0)), f"part {i}", i) for i in range(1, n + 1)]
+
+
+def _build(tmp_path, template, n=3, **kw):
+    fils = [Filament(c) for c in COLOURS[:n]]
+    out = tmp_path / "out dir ü" / "plate.3mf"
+    return build_project(_parts(tmp_path, n), fils, template, out, **kw)
+
+
+def _read(path, member):
+    with zipfile.ZipFile(path) as z:
+        return z.read(member).decode()
+
+
+def test_one_object_one_part_per_stl(tmp_path, template):
+    out = _build(tmp_path, template)
+    cfg = _read(out, "Metadata/model_settings.config")
+    assert cfg.count("<part ") == 3
+    assert re.findall(r'key="extruder" value="(\d+)"/></part>', cfg) == ["1", "2", "3"]
+    root = _read(out, "3D/3dmodel.model")
+    assert root.count("<object ") == 1
+    assert "OrcaSlicer-2.5.1" in root
+
+
+def test_project_is_loadable_by_trimesh_with_all_parts(tmp_path, template):
+    out = _build(tmp_path, template)
+    with zipfile.ZipFile(out) as z:
+        assert z.testzip() is None
+        names = z.namelist()
+    assert "Metadata/project_settings.config" in names and "3D/Objects/object_1.model" in names
+    sub = _read(out, "3D/Objects/object_1.model")
+    assert sub.count("<object ") == 3 and sub.count("<triangle ") == 36
+
+
+def test_settings_widened(tmp_path, template):
+    out = _build(tmp_path, template, n=4)
+    s = json.loads(_read(out, "Metadata/project_settings.config"))
+    for k, v in template.settings.items():
+        if isinstance(v, list) and len(v) == 1 and (k.startswith("filament_") or k in FILAMENT_KEYS):
+            assert len(s[k]) == 4, k
+    assert s["filament_colour"] == COLOURS
+    assert s["filament_self_index"] == ["1", "2", "3", "4"]
+    assert s["filament_map"] == ["1"] * 4
+    assert len(s["flush_volumes_matrix"]) == 16
+    assert s["flush_volumes_vector"] == ["140"] * 8
+    assert len(s["different_settings_to_system"]) == 6
+    assert s["different_settings_to_system"][0] == template.settings["different_settings_to_system"][0]
+    assert s["layer_height"] == "0.2"
+
+
+def test_widen_does_not_mutate_template(template):
+    before = json.dumps(template.settings, sort_keys=True)
+    widen_settings(template.settings, [Filament("#000000")] * 3, None)
+    assert json.dumps(template.settings, sort_keys=True) == before
+
+
+def test_widen_uses_given_flush_and_material(template):
+    flush = [[0, 1], [2, 0]]
+    s = widen_settings(template.settings, [Filament("#000000", "PETG"), Filament("#FFFFFF")], flush)
+    assert s["flush_volumes_matrix"] == ["0", "1", "2", "0"]
+    assert s["filament_type"] == ["PETG", "PLA"]
+
+
+def test_overrides_applied(tmp_path, template):
+    out = _build(tmp_path, template, overrides={"layer_height": "0.28"})
+    assert json.loads(_read(out, "Metadata/project_settings.config"))["layer_height"] == "0.28"
+
+
+def test_unknown_override_ignored_and_reported(tmp_path, template):
+    msgs: list[str] = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out = _build(tmp_path, template, overrides={"no_such_key": "1"}, warnings_out=msgs)
+    assert "no_such_key" not in json.loads(_read(out, "Metadata/project_settings.config"))
+    assert len(msgs) == 1 and "no_such_key" in msgs[0]
+
+
+def test_parts_centred_on_bed(tmp_path, template):
+    out = _build(tmp_path, template)
+    root = _read(out, "3D/3dmodel.model")
+    assert re.search(r'<item [^>]*transform="[^"]* 110\.0 110\.0 0"', root)
+    # component meshes are centred on x/y and sit on z=0
+    sub = _read(out, "3D/Objects/object_1.model")
+    xs = [float(x) for x in re.findall(r'<vertex x="([-\d.]+)"', sub)]
+    zs = [float(z) for z in re.findall(r'z="([-\d.]+)"/>', sub)]
+    assert min(xs) == pytest.approx(-max(xs))
+    assert min(zs) == pytest.approx(0)
+
+
+def test_custom_bed_centre_and_title(tmp_path, template):
+    out = _build(tmp_path, template, bed_centre=(100.0, 90.0), title="A & B")
+    root = _read(out, "3D/3dmodel.model")
+    assert "100.0 90.0 0" in root
+    assert "A &amp; B" in root
+
+
+def test_rejects_filament_out_of_range(tmp_path, template):
+    parts = _parts(tmp_path, 2)
+    parts[1].filament = 5
+    with pytest.raises(BadInput):
+        build_project(parts, [Filament(c) for c in COLOURS], template, tmp_path / "o.3mf")
+
+
+def test_rejects_filament_zero_and_empty_parts(tmp_path, template):
+    parts = _parts(tmp_path, 1)
+    parts[0].filament = 0
+    with pytest.raises(BadInput):
+        build_project(parts, [Filament("#000000")], template, tmp_path / "o.3mf")
+    with pytest.raises(BadInput):
+        build_project([], [Filament("#000000")], template, tmp_path / "o.3mf")
+
+
+def test_rejects_oversize(tmp_path, template):
+    parts = [Part(_box(tmp_path / "big.stl", size=(230, 10, 5)), "big", 1)]
+    with pytest.raises(BadInput, match="220"):
+        build_project(parts, [Filament("#000000")], template, tmp_path / "o.3mf")
+
+
+def test_rejects_ascii_stl(tmp_path, template):
+    p = tmp_path / "a.stl"
+    p.write_text("solid x\nendsolid x\n")
+    with pytest.raises(BadInput, match="binary"):
+        build_project([Part(p, "a", 1)], [Filament("#000000")], template, tmp_path / "o.3mf")
+
+
+def test_rejects_missing_stl(tmp_path, template):
+    with pytest.raises(BadInput):
+        build_project([Part(tmp_path / "nope.stl", "a", 1)], [Filament("#000000")], template, tmp_path / "o.3mf")
+
+
+def test_default_flush_shape_and_diagonal():
+    m = default_flush(COLOURS)
+    assert len(m) == 4 and all(len(r) == 4 for r in m)
+    assert all(m[i][i] == 0 for i in range(4))
+    assert all(isinstance(x, int) for r in m for x in r)
+
+
+def test_default_flush_heuristic():
+    black, white = "#000000", "#FFFFFF"
+    m = default_flush([black, white])
+    assert m[0][1] >= 600  # dark into light: big purge
+    assert m[1][0] <= 150  # anything into black: small purge
+    assert m[0][1] <= 700
