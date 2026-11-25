@@ -197,3 +197,13 @@ def test_persistent_unreachable_returns_result():
     r = run(load_slot, http)
     assert not r.ok and r.steps == [2] and "unreachable" in r.error and "check wifi" in r.error
     assert http.calls == [("ms_cmd", {"action": 0, "slot": 4})]
+
+
+def test_firmware_318_observed_load_sequence():
+    # Real AD5X fw 3.1.8, slot 1: a leftover step 6 from the last load, then steps 1,2,3,6
+    # over ~139 s, and stateAction back to 0 at the end. It must finish inside LOAD_TIMEOUT.
+    seq = [state(0, 6)] * 3 + [state(1, 1)] * 20 + [state(1, 2)] * 60 + [state(1, 3)] * 55
+    http = FakeHttp(seq + [state(1, 6), state(0, 6)])
+    r = run(load_slot, http)
+    assert r.ok and r.steps == [1, 2, 3, 6] and r.error is None
+    assert r.seconds < station.LOAD_TIMEOUT

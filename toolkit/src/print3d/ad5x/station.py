@@ -20,6 +20,7 @@ STEP_COMPLETE = 6
 SLOT_COUNT = 4
 MAX_POLL_FAILURES = 3  # consecutive unreachable polls tolerated
 STALE_GRACE = 5.0  # seconds before a step 6 with no earlier movement is trusted
+LOAD_TIMEOUT = 300.0  # fw 3.1.8 load of slot 1 took 139 s (steps 1,2,3,6); keep a wide margin
 
 # Only the four colours known so far; replaced by the full 24 once the spike records them.
 KNOWN_COLOURS: tuple[str, ...] = ("#161616", "#067749", "#F98D33", "#FFFFFF")
@@ -116,14 +117,14 @@ def _run(http, action: int, slot: int, wait: bool, timeout: float, poll: float, 
 
 
 def load_slot(
-    http, slot: int, wait: bool = True, timeout: float = 180, poll: float = 1.0,
+    http, slot: int, wait: bool = True, timeout: float = LOAD_TIMEOUT, poll: float = 1.0,
     sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
 ) -> LoadResult:
     return _run(http, ACTION_LOAD, slot, wait, timeout, poll, sleep, clock)
 
 
 def unload_slot(
-    http, slot: int, wait: bool = True, timeout: float = 180, poll: float = 1.0,
+    http, slot: int, wait: bool = True, timeout: float = LOAD_TIMEOUT, poll: float = 1.0,
     sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
 ) -> LoadResult:
     return _run(http, ACTION_UNLOAD, slot, wait, timeout, poll, sleep, clock)
