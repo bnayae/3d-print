@@ -1,0 +1,67 @@
+# 3d-print
+
+A Claude plugin for the user's 3D printing workflow: find a model, download it, view it, design or adjust it, slice it, check the printer, print and monitor. The main printer is a **FlashForge AD5X** with the 4-slot IFS. Printer facts, protocol notes and earlier lessons are in `../hello-3d-print/CLAUDE.md`.
+
+## Owning the code: the open-source adoption policy
+
+**The goal: nobody can have grounds to sue us.** This is a hobby project, published on a public GitHub repo. When legal safety and convenience conflict, choose legal safety.
+
+**Our license:** MIT (to be confirmed when the repo is created). Moving the project to **AGPL-3.0** is allowed only if avoiding AGPL code becomes impractical, and **only with the user's explicit approval**. Never relicense, or add AGPL code, on your own initiative.
+
+We own our code. We take ideas, and sometimes code, from open-source projects, but nothing in the plugin depends on a project we don't control without a pinned version and a record of why we use it.
+
+### 1. Check the license before taking anything
+
+| License | What we may do |
+| --- | --- |
+| **MIT, Apache-2.0** (also BSD-2/3, ISC, Zlib, MPL-2.0 for an unmodified library) | Copy code, vendor it, or depend on it. Keep their copyright notice and license text (Apache-2.0: also keep NOTICE and mark changed files). |
+| **LGPL** (e.g. OpenCascade under build123d) | Allowed **only as an unmodified dependency installed from PyPI on the user's machine**. Never copy its code, never modify it, never vendor or ship its files (wheels, binaries) in the repo or a release. List it in `THIRD_PARTY_NOTICES.md`. Our repo stays MIT. (User decision, 2026-11-25.) |
+| **GPL, AGPL** | **Never copy code.** We may read the project to learn *what* it does (protocol fields, file formats, behaviour) and write our own version from that understanding. We may call it as a separate program the user installed (for example the OrcaSlicer CLI), never bundle or link it. |
+| **No license, NOASSERTION, PolyForm / non-commercial, custom** | Treat as "all rights reserved". Ideas only. No code, no vendoring. |
+
+- Check the `LICENSE` file at the exact commit we take from, not only the GitHub badge. Licenses change (for example, the MCP projects are moving from MIT to Apache-2.0).
+- A clean-room rewrite from AGPL code must not be a line-by-line translation. Write down the behaviour first (in the registry entry), then implement from those notes.
+- Reverse-engineering our own printer's network traffic or file formats for interoperability is fine. Never ship vendor binaries, keys or firmware.
+
+### 2. Bookmark every source in `UPSTREAMS.md`
+
+Every project we take something from gets an entry in `UPSTREAMS.md`. Record:
+
+- repo URL and license (SPDX id, checked at the pinned commit)
+- **pinned version**: release tag **and** commit SHA, plus the date we checked
+- **how we use it**: `dependency` (pinned in a lockfile), `vendored` (copied into `third_party/<name>/` with its LICENSE), `ported` (re-written in our code, with a comment `# ported from <repo>@<sha>: <path>` at the top of the file), or `idea` (no code taken)
+- **what we took**: the files, functions or ideas, and where they live in our code
+- **watch for**: what kind of upstream change would interest us
+
+Vendored and ported code keeps the upstream license header, and `THIRD_PARTY_NOTICES.md` lists it.
+
+### 3. Review upstreams on a schedule
+
+A scheduled review runs **every two weeks**, and it also runs before any release. For each entry in `UPSTREAMS.md`:
+
+1. Compare the pinned SHA with the current default branch and the latest release: `gh api repos/<owner>/<repo>/compare/<pinned_sha>...HEAD`, plus the release notes and CHANGELOG since the pinned tag.
+2. **Check the license again.** If it changed to anything outside MIT/Apache-class, flag it at the top of the report and don't adopt anything new from that project.
+3. Sort what changed into: **fixes** (bugs in areas we use or ported), **features** (things on our wishlist or "watch for"), **breaking** (API or format changes affecting a `dependency` entry), and **ignore**.
+4. Write the report to `docs/upstream-reviews/YYYY-MM-DD.md`: one section per upstream, each with a recommendation (adopt / consider / ignore) and the commit links.
+5. **Don't adopt automatically.** The user decides. After an adoption, update the pinned tag, SHA, date and "what we took" in the same change.
+
+The user's machine runs the review with the plugin's `upstream-review` skill. A scheduled cloud routine can run it too, once the repo is on GitHub.
+
+### 4. Model sites, downloaded models, and names
+
+- **Respect each site's Terms of Service.** Use official APIs where they exist (Thingiverse has one). Where a site has no API, or its terms forbid automated downloading, don't scrape behind a login: open the model page for the user, let them click download, then pick the file up from their Downloads folder.
+- **Every downloaded model keeps its license and author.** Record the license (for example CC-BY, CC-BY-NC, or the site's standard licence), the author and the source URL in the project folder. Show them to the user. Never put third-party models in our repo or in examples.
+- **Trademarks:** "FlashForge", "AD5X", "MakerWorld" and "Bambu" may be used to describe compatibility ("works with the FlashForge AD5X"). Never use their logos, and never name the plugin as if it were theirs.
+- **Slicer:** OrcaSlicer is run as a separate program the user installs. Never bundle it, link it or copy its code, so our MIT license stays clean.
+
+## Documentation
+
+- Keep `README.md` and `docs/` **concise, practical and up to date**. Lead with what to do, not how it works. A new user should get to a first print quickly without wading through details. Design internals belong in `docs/superpowers/specs/`, not in user docs.
+- Prefer a short video or GIF over long text where it helps (scripted with VHS in `docs/media/*.tape`, so it can be re-recorded). Never show secrets in recordings.
+- Every command in the docs must run as written. When a feature changes, update its doc page in the same change.
+
+## Working rules
+
+- The user is new to 3D printing. Do printer actions **for** them over the network whenever the API allows, instead of sending them to the printer's screen. For every physical action (load or unload filament, heat, home, level, start, cancel, clear plate): recommend and explain why, get one clear OK, act, then verify (progress fields, camera snapshot) and report. Read-only calls are fine anytime. Confirmation levels are in the design doc, §7.1.
+- Before any multi-colour or large print, run the pre-print colour check described in `../hello-3d-print/CLAUDE.md`.
+- Secrets (`AD5X_SERIAL`, `AD5X_CHECK_CODE`, site logins) live in env vars or an ignored local file. Never print, commit or log them.
