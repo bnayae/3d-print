@@ -1,0 +1,107 @@
+"""Pre-print check: is the printer ready and does the IFS match the file's tools?
+
+Pure function over data the caller already fetched; it does no I/O.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from print3d.ad5x.mapping import ToolMapping
+from print3d.ad5x.station import slots as parse_slots
+
+
+@dataclass
+class Check:
+    name: str
+    ok: bool
+    detail: str
+    fix: str | None
+
+
+@dataclass
+class PreflightReport:
+    checks: list[Check]
+    needed_slots: list[int]
+    needs_feed_test: list[int]
+    ok: bool
+
+    def table(self) -> str:
+        def cell(s: str | None) -> str:
+            return (s or "").replace("|", "\\|").replace("\n", " ")
+
+        rows = ["| Check | Result | Detail | Fix |", "| --- | --- | --- | --- |"]
+        for c in self.checks:
+            rows.append(
+                f"| {cell(c.name)} | {'✅' if c.ok else '❌'} | {cell(c.detail)} | {cell(c.fix)} |"
+            )
+        return "\n".join(rows)
+
+
+def _ready_check(detail: dict) -> Check:
+    status = detail.get("status") or "unknown"
+    error = detail.get("errorCode") or ""
+    if status in ("completed", "cancel"):
+        return Check(
+            "Printer ready", False, f"status is '{status}'",
+            "Clear the plate (remove the finished or cancelled print) so the printer returns to ready.",
+        )
+    if status != "ready":
+        return Check(
+            "Printer ready", False, f"status is '{status}'",
+            "Wait for the current job to finish, or cancel it, until the printer is ready.",
+        )
+    if error:
+        return Check(
+            "Printer ready", False, f"error code {error}",
+            "Clear the error on the printer's screen and check the filament path.",
+        )
+    return Check("Printer ready", True, "status ready, no error", None)
+
+
+def preflight(detail: dict, file_entry: dict, mappings: list[ToolMapping]) -> PreflightReport:
+    checks = [_ready_check(detail)]
+
+    tool_count = int(file_entry.get("gcodeToolCnt") or 0)
+    if tool_count < 1:
+        checks.append(
+            Check(
+                "File has tool data", False, "the file reports 0 tools",
+                "Re-package the file with `3dp package` so it carries tool and colour data.",
+            )
+        )
+    else:
+        checks.append(Check("File has tool data", True, f"{tool_count} tool(s)", None))
+
+    by_slot = {s.slot: s for s in parse_slots(detail)}
+    needed = sorted({m.slot_id for m in mappings})
+    for m in sorted(mappings, key=lambda m: m.slot_id):
+        name = f"Slot {m.slot_id} (tool {m.tool_id})"
+        s = by_slot.get(m.slot_id)
+        if s is None:
+            checks.append(
+                Check(name, False, "slot not reported by the printer",
+                      "Check the filament station is connected and powered.")
+            )
+        elif not s.has_filament:
+            checks.append(
+                Check(name, False, "no filament detected",
+                      f"Insert {m.material} filament into slot {m.slot_id}.")
+            )
+        elif s.colour.lower() != m.slot_colour.lower():
+            checks.append(
+                Check(name, False, f"slot is {s.colour}, mapping expects {m.slot_colour}",
+                      f"Run set_slot to record the real colour for slot {m.slot_id}, "
+                      "or change the mapping to use the loaded filament.")
+            )
+        else:
+            checks.append(Check(name, True, f"{s.material} {s.colour}", None))
+
+    # hasFilament only sees filament at the IFS inlet, not that it reaches the toolhead
+    # ("material run out" / E0103 happened with hasFilament true), so always feed-test.
+    return PreflightReport(
+        checks=checks,
+        needed_slots=needed,
+        needs_feed_test=list(needed),
+        ok=all(c.ok for c in checks),
+    )
