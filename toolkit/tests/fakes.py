@@ -6,7 +6,9 @@ import socket
 import threading
 from typing import Callable, Mapping
 
-Replies = Mapping[str, str] | Callable[[str], "str | None"]
+Replies = Mapping[str, str] | Callable[[str], "str | object | None"]
+
+DROP = object()  # reply sentinel: close the connection instead of replying
 
 DEFAULT_REPLIES = {"M601 S1": "Control Success.\r\nok"}
 
@@ -29,7 +31,7 @@ class FakeTcpPrinter:
         self._thread: threading.Thread | None = None
         self._conns: list[socket.socket] = []
 
-    def _reply_for(self, line: str) -> str | None:
+    def _reply_for(self, line: str):
         cmd = line.lstrip("~")
         if callable(self._replies):
             return self._replies(cmd)
@@ -59,6 +61,9 @@ class FakeTcpPrinter:
                     line = raw.decode()
                     self.commands.append(line)
                     reply = self._reply_for(line)
+                    if reply is DROP:
+                        conn.close()
+                        return
                     if reply is not None:
                         conn.sendall(reply.encode() + b"\r\n")
         except OSError:

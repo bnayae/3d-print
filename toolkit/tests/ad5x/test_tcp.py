@@ -1,7 +1,7 @@
 import socket
 
 import pytest
-from fakes import FakeTcpPrinter
+from fakes import DROP, FakeTcpPrinter
 
 from print3d.ad5x.tcp import TcpSession
 from print3d.config import PrinterConfig
@@ -67,3 +67,11 @@ def test_secrets_not_in_errors():
         with pytest.raises(ControlRefused) as ei:
             TcpSession(cfg_for(fake), port=fake.port).run("M105")
     assert "SERSECRET" not in str(ei.value) + ei.value.hint
+
+
+def test_tcp_connection_dropped_mid_session():
+    with FakeTcpPrinter({"M105": DROP}) as fake:
+        with pytest.raises(PrinterUnreachable) as ei:
+            TcpSession(cfg_for(fake), port=fake.port).run("M105")
+        assert "closed the connection" in str(ei.value)
+        assert "Settings → Network" in ei.value.hint

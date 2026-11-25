@@ -53,7 +53,7 @@ class TcpSession:
         while not buf.rstrip().endswith(b"ok"):
             chunk = s.recv(4096)
             if not chunk:
-                break
+                raise ConnectionError(f"Printer closed the connection during {cmd.lstrip('~')}")
             buf += chunk
         return buf.decode(errors="replace").strip()
 
