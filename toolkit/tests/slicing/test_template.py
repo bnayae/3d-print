@@ -62,3 +62,17 @@ def test_material_uppercased(home, synthetic_template):
     t = setup_template(synthetic_template, "pla")
     assert t.material == "PLA"
     assert t.package_path.parent.name == "PLA"
+
+
+@pytest.mark.parametrize("bad", ["../x", "PLA/../../..", "", "a/b", ".."])
+def test_material_rejects_path_tricks(home, synthetic_template, bad):
+    with pytest.raises(BadInput) as e:
+        setup_template(synthetic_template, bad)
+    assert "PLA-CF" in e.value.hint
+    with pytest.raises(BadInput):
+        load_template(bad)
+    assert not (home / "X").exists() and not (home / "templates").exists()
+
+
+def test_material_with_dash_ok(home, synthetic_template):
+    assert setup_template(synthetic_template, "pla-cf").material == "PLA-CF"

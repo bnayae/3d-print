@@ -22,6 +22,7 @@ _HOW_TO = (
     "Slice any small single-colour model in OrcaSlicer with the AD5X 0.4 profile, then "
     "File -> Export -> Export plate sliced file (.gcode.3mf)."
 )
+_MATERIAL_RE = re.compile(r"^[A-Z0-9][A-Z0-9_+-]*$")
 _VERSION_RE = re.compile(r'key="OrcaSlicer-Version"\s+value="([^"]*)"')
 
 
@@ -32,6 +33,16 @@ class Template:
     settings: dict
     file_order: list[str]
     orca_version: str
+
+
+def _normalize(material: str) -> str:
+    material = material.upper()
+    if not _MATERIAL_RE.match(material):
+        raise BadInput(
+            f"Invalid material name {material!r}",
+            hint="Use letters, digits, '_', '+' or '-', e.g. PLA, PETG, PLA-CF.",
+        )
+    return material
 
 
 def _template_dir(material: str) -> Path:
@@ -57,7 +68,7 @@ def _read(package: Path, material: str) -> Template:
 
 
 def setup_template(gui_package: Path, material: str) -> Template:
-    material = material.upper()
+    material = _normalize(material)
     gui_package = Path(gui_package)
     if not gui_package.is_file():
         raise BadInput(f"No such file: {gui_package}", hint=_HOW_TO)
@@ -72,7 +83,7 @@ def setup_template(gui_package: Path, material: str) -> Template:
 
 
 def load_template(material: str = "PLA") -> Template:
-    material = material.upper()
+    material = _normalize(material)
     package = _template_dir(material) / "template.gcode.3mf"
     if not package.is_file():
         raise EnvironmentProblem(
