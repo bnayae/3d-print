@@ -24,7 +24,8 @@ from print3d.slicing.project3mf import Filament, Part, read_stl
 from print3d.slicing.template import Template
 from print3d.slicing.thumbnail import render_top
 
-_HEADER_END = "; HEADER_BLOCK_END\n\n"
+# The header-end anchor line, tolerant of CRLF, trailing blanks and any number of blank lines.
+_HEADER_END_RE = re.compile(r"^; HEADER_BLOCK_END[ \t]*(?:\r?\n|\Z)(?:[ \t]*\r?\n)*", re.M)
 _TIME_RE = re.compile(r"(?:(\d+)d)?\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?")
 
 
@@ -40,13 +41,23 @@ def add_thumbnail_block(gcode_text: str, png: bytes) -> str:
     """Embed a 140x110 thumbnail the way Orca's GUI does (the AD5X needs it); idempotent."""
     if "; THUMBNAIL_BLOCK_START" in gcode_text:
         return gcode_text
+    anchor = _HEADER_END_RE.search(gcode_text)
+    if anchor is None:
+        raise BadInput(
+            "this G-code has no Orca header block, so the printer won't list it",
+            hint="Slice with OrcaSlicer (3dp slice) so the G-code carries its header block.",
+        )
+    nl = "\r\n" if "\r\n" in anchor.group(0) else "\n"
     b64 = base64.b64encode(png).decode()
     lines = "".join(f"; {b64[i:i + 78]}\n" for i in range(0, len(b64), 78))
     block = (
         f"; THUMBNAIL_BLOCK_START\n\n;\n; thumbnail begin 140x110 {len(b64)}\n{lines}"
         "; thumbnail end\n; THUMBNAIL_BLOCK_END\n\n"
-    )
-    return gcode_text.replace(_HEADER_END, _HEADER_END + block, 1)
+    ).replace("\n", nl)
+    out = gcode_text[: anchor.start()] + f"; HEADER_BLOCK_END{nl}{nl}" + block + gcode_text[anchor.end():]
+    if "; THUMBNAIL_BLOCK_START" not in out:
+        raise BadInput("could not embed the thumbnail block in the G-code")
+    return out
 
 
 def parse_header(gcode_text: str) -> GcodeHeader:
@@ -79,6 +90,8 @@ def slice_info_xml(header: GcodeHeader, filaments: list[Filament], object_name: 
             f"G-code reports {len(header.used_m)} filament(s) but {n} are defined",
             hint="Slice with the same filaments that are given here.",
         )
+    # tray_info_idx and X-BBL-Client-Version are file-format identifiers the printer needs in order
+    # to accept the package; they are not slicing or filament preset values.
     L = [
         '<?xml version="1.0" encoding="UTF-8"?>', "<config>", "  <header>",
         '    <header_item key="X-BBL-Client-Type" value="slicer"/>',

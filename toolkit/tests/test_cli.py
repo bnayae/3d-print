@@ -164,3 +164,26 @@ def test_failed_build_removes_stale_outputs(capsys, template, stl, tmp_path, mon
     code, env, _ = run(capsys, "build", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "-o", d / "model.3mf")
     assert code != 0 and env["ok"] is False
     assert not (d / "build.json").exists() and not (d / "model.gcode.3mf").exists()
+
+
+def test_unexpected_error_is_json_envelope_exit_3(capsys, monkeypatch, stl):
+    def boom(path):
+        raise ZeroDivisionError("oops")
+
+    monkeypatch.setattr(cli, "inspect_file", boom)
+    monkeypatch.delenv("PRINT3D_DEBUG", raising=False)
+    code, env, err = run(capsys, "inspect", stl)
+    assert code == 3 and env["ok"] is False and set(env) == KEYS | {"error", "hint"}
+    assert env["error"] == "unexpected error: ZeroDivisionError: oops"
+    assert "report" in env["hint"] and "bug" in env["hint"]
+    assert "Traceback" not in err
+
+
+def test_unexpected_error_traceback_only_with_debug(capsys, monkeypatch, stl):
+    def boom(path):
+        raise ZeroDivisionError("oops")
+
+    monkeypatch.setattr(cli, "inspect_file", boom)
+    monkeypatch.setenv("PRINT3D_DEBUG", "1")
+    code, env, err = run(capsys, "inspect", stl)
+    assert code == 3 and "Traceback" in err and "ZeroDivisionError" in err

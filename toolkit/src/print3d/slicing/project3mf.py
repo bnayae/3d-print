@@ -18,6 +18,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
+import trimesh
 
 from print3d.errors import BadInput
 from print3d.slicing.template import Template
@@ -65,22 +66,33 @@ FILAMENT_KEYS: frozenset[str] = frozenset({
 NOT_PER_FILAMENT = frozenset({"filament_map_2"})
 
 
+def _binary_stl(data: bytes) -> np.ndarray | None:
+    n = struct.unpack_from("<I", data, 80)[0] if len(data) >= 84 else -1
+    if n <= 0 or len(data) != 84 + 50 * n:
+        return None
+    rec = np.frombuffer(data, dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")], count=n, offset=84)
+    return rec["v"].reshape(-1, 3).astype(np.float64)
+
+
 def read_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Binary STL -> (unique vertices, triangle indices)."""
+    """STL (binary, or ASCII via trimesh) -> (unique vertices, triangle indices)."""
+    name = Path(path).name
     try:
         data = Path(path).read_bytes()
     except OSError as e:
         raise BadInput(f"Cannot read STL {path}: {e}") from e
-    n = struct.unpack_from("<I", data, 80)[0] if len(data) >= 84 else -1
-    if n < 0 or len(data) != 84 + 50 * n:
-        raise BadInput(
-            f"{Path(path).name} is not a binary STL (ASCII STL is not supported)",
-            hint="Re-export the part as binary STL.",
-        )
-    if n == 0:
-        raise BadInput(f"{Path(path).name} contains no triangles")
-    rec = np.frombuffer(data, dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")], count=n, offset=84)
-    tri = rec["v"].reshape(-1, 3).astype(np.float64)
+    tri = _binary_stl(data)
+    if tri is None:
+        try:
+            mesh = trimesh.load(str(path), file_type="stl", force="mesh")
+            verts, faces = np.asarray(mesh.vertices, dtype=np.float64), np.asarray(mesh.faces)
+        except Exception as e:
+            raise BadInput(
+                f"{name} is not a readable STL file", hint="Re-export the part as an STL."
+            ) from e
+        if len(faces) == 0:
+            raise BadInput(f"{name} contains no triangles")
+        tri = verts[faces].reshape(-1, 3)
     verts, idx = np.unique(np.round(tri, 5), axis=0, return_inverse=True)
     return verts, idx.reshape(-1, 3)
 

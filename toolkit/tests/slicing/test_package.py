@@ -150,3 +150,25 @@ def test_package_does_not_touch_template_settings(packaged, template):
         for n in t.namelist():
             if n not in REPLACED:
                 assert o.read(n) == t.read(n), n
+
+
+@pytest.mark.parametrize("header_end", [
+    "; HEADER_BLOCK_END\r\n\r\n",
+    "; HEADER_BLOCK_END\n",
+    "; HEADER_BLOCK_END  \n\n\n",
+    "; HEADER_BLOCK_END\r\n",
+])
+def test_thumbnail_block_tolerates_header_end_variants(header_end):
+    png = render_top([], [], 140, 110)
+    gcode = GCODE.replace("; HEADER_BLOCK_END\n\n", header_end)
+    if "\r" in header_end:  # a whole CRLF file, not just one line
+        gcode = gcode.replace("\r\n", "\n").replace("\n", "\r\n")
+    out = add_thumbnail_block(gcode, png)
+    assert out.count("; THUMBNAIL_BLOCK_START") == 1
+    assert out.index("HEADER_BLOCK_END") < out.index("; THUMBNAIL_BLOCK_START")
+    assert out.index("; THUMBNAIL_BLOCK_END") < out.index("G90")
+
+
+def test_thumbnail_without_header_anchor_is_bad_input():
+    with pytest.raises(BadInput, match="no Orca header block"):
+        add_thumbnail_block("G90\nG1 X1\n", render_top([], [], 140, 110))

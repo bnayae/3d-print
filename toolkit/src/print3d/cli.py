@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import traceback
 from pathlib import Path
 
 from print3d import pipeline
@@ -96,6 +98,13 @@ def main(argv: list[str] | None = None) -> int:
         env = {"ok": False, "command": command, "outputs": {}, "warnings": warnings, "method": None,
                "assumptions": [], "error": str(e), "hint": e.hint}
         code = e.exit_code
+    except Exception as e:  # a bug, not a user error: still answer with the JSON envelope
+        if os.environ.get("PRINT3D_DEBUG") == "1":
+            traceback.print_exc()
+        env = {"ok": False, "command": command, "outputs": {}, "warnings": warnings, "method": None,
+               "assumptions": [], "error": f"unexpected error: {type(e).__name__}: {e}",
+               "hint": "This is a bug \u2014 please report it with the command you ran."}
+        code = 3
     print(json.dumps(env, ensure_ascii=False))
     return code
 

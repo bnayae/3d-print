@@ -76,3 +76,13 @@ def test_material_rejects_path_tricks(home, synthetic_template, bad):
 
 def test_material_with_dash_ok(home, synthetic_template):
     assert setup_template(synthetic_template, "pla-cf").material == "PLA-CF"
+
+
+def test_template_without_plate_json_is_rejected(home, tmp_path, synthetic_template):
+    bad = tmp_path / "noplate.gcode.3mf"
+    with zipfile.ZipFile(synthetic_template) as src, zipfile.ZipFile(bad, "w") as dst:
+        for i in src.infolist():
+            if i.filename != "Metadata/plate_1.json":
+                dst.writestr(i, src.read(i.filename))
+    with pytest.raises(BadInput, match="plate_1.json"):
+        setup_template(bad, "PLA")

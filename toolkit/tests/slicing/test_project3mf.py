@@ -4,6 +4,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pytest
 import trimesh
 
@@ -14,6 +15,7 @@ from print3d.slicing.project3mf import (
     Part,
     build_project,
     default_flush,
+    read_stl,
     widen_settings,
 )
 from print3d.slicing.template import setup_template
@@ -154,11 +156,28 @@ def test_rejects_oversize(tmp_path, template):
         build_project(parts, [Filament("#000000")], template, tmp_path / "o.3mf")
 
 
-def test_rejects_ascii_stl(tmp_path, template):
+def test_ascii_stl_is_read_via_trimesh(tmp_path):
     p = tmp_path / "a.stl"
-    p.write_text("solid x\nendsolid x\n")
-    with pytest.raises(BadInput, match="binary"):
-        build_project([Part(p, "a", 1)], [Filament("#000000")], template, tmp_path / "o.3mf")
+    p.write_bytes(trimesh.creation.box(extents=[10, 20, 30]).export(file_type="stl_ascii").encode())
+    assert p.read_bytes().startswith(b"solid")
+    v, f = read_stl(p)
+    assert v.shape == (8, 3) and f.shape == (12, 3)
+    assert np.allclose(v.max(0) - v.min(0), [10, 20, 30])
+
+
+def test_ascii_stl_builds_a_project(tmp_path, template):
+    p = tmp_path / "a.stl"
+    p.write_bytes(trimesh.creation.box(extents=[10, 10, 10]).export(file_type="stl_ascii").encode())
+    out = build_project([Part(p, "a", 1)], [Filament("#000000")], template, tmp_path / "o.3mf")
+    assert out.is_file()
+
+
+@pytest.mark.parametrize("content", [b"solid x\nendsolid x\n", b"not an stl at all", b""])
+def test_unreadable_or_empty_stl_is_bad_input(tmp_path, content):
+    p = tmp_path / "a.stl"
+    p.write_bytes(content)
+    with pytest.raises(BadInput):
+        read_stl(p)
 
 
 def test_rejects_missing_stl(tmp_path, template):

@@ -14,6 +14,7 @@ from print3d.errors import BadInput, EnvironmentProblem
 
 REQUIRED_MEMBERS = (
     "Metadata/plate_1.gcode",
+    "Metadata/plate_1.json",
     "Metadata/project_settings.config",
     "Metadata/slice_info.config",
 )
