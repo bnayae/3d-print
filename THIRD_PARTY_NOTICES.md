@@ -1,0 +1,15 @@
+# Third-party notices
+
+Runtime dependencies of the `print3d` toolkit. All are used unmodified and
+installed from PyPI; none is copyleft-licensed.
+
+| Package  | Purpose                              | Licence                     |
+|----------|--------------------------------------|-----------------------------|
+| mcp      | Model Context Protocol server SDK    | MIT                         |
+| httpx    | HTTP client for the printer API      | BSD-3-Clause                |
+| numpy    | Numeric arrays for mesh processing   | BSD-3-Clause                |
+| pillow   | Image handling (thumbnails)          | MIT-CMU (HPND)              |
+| trimesh  | Mesh loading and analysis            | MIT                         |
+
+Transitive dependencies are checked by `toolkit/scripts/check_licenses.py`,
+which fails on GPL/AGPL and lists LGPL and unknown licences.
