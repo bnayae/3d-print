@@ -179,3 +179,52 @@ def test_default_flush_heuristic():
     assert m[0][1] >= 600  # dark into light: big purge
     assert m[1][0] <= 150  # anything into black: small purge
     assert m[0][1] <= 700
+
+
+def test_per_filament_override_is_broadcast(tmp_path, template):
+    out = _build(tmp_path, template, n=4, overrides={"nozzle_temperature": "215", "layer_height": "0.28"})
+    s = json.loads(_read(out, "Metadata/project_settings.config"))
+    assert s["nozzle_temperature"] == ["215"] * 4
+    assert s["layer_height"] == "0.28"
+
+
+def _tower(template, x="165", y="181", width=None, as_list=True):
+    template.settings["wipe_tower_x"] = [x] if as_list else x
+    template.settings["wipe_tower_y"] = [y] if as_list else y
+    if width is not None:
+        template.settings["prime_tower_width"] = width
+
+
+def test_prime_tower_overlap_warns(tmp_path, template):
+    _tower(template, x="100", y="100")
+    msgs: list[str] = []
+    _build(tmp_path, template, warnings_out=msgs)
+    assert len(msgs) == 1 and "prime tower" in msgs[0] and "(100, 100)" in msgs[0]
+
+
+def test_prime_tower_plain_string_values_and_width(tmp_path, template):
+    _tower(template, x="125", y="105", width="10", as_list=False)
+    msgs: list[str] = []
+    _build(tmp_path, template, n=3, warnings_out=msgs)  # parts span x 93..127, y 105..115; tower 125..135 overlaps
+    assert len(msgs) == 1
+
+
+def test_prime_tower_clear_no_warning(tmp_path, template):
+    _tower(template)
+    msgs: list[str] = []
+    _build(tmp_path, template, warnings_out=msgs)
+    assert msgs == []
+
+
+def test_prime_tower_single_filament_not_checked(tmp_path, template):
+    _tower(template, x="100", y="100")
+    msgs: list[str] = []
+    _build(tmp_path, template, n=1, warnings_out=msgs)
+    assert msgs == []
+
+
+def test_prime_tower_keys_absent_not_checked(tmp_path, template):
+    template.settings.pop("wipe_tower_x", None)
+    msgs: list[str] = []
+    _build(tmp_path, template, warnings_out=msgs)
+    assert msgs == []

@@ -149,10 +149,37 @@ def widen_settings(
         cfg["different_settings_to_system"] = [cfg["different_settings_to_system"][0]] + [""] * (n + 1)
     for k, v in (overrides or {}).items():
         if k in cfg:
-            cfg[k] = v
+            cfg[k] = [v] * len(cfg[k]) if isinstance(cfg[k], list) else v
         elif warnings_out is not None:
             warnings_out.append(f"Unknown setting {k!r} ignored (not in the template)")
     return cfg
+
+
+def _first_float(value, default: float | None = None) -> float | None:
+    if isinstance(value, list):
+        value = value[0] if value else None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _prime_tower_warning(settings: dict, n_filaments: int, footprint: tuple[float, float, float, float]) -> str | None:
+    """Plain-language warning if the parts' XY footprint overlaps the prime tower (assumed square)."""
+    if n_filaments < 2:
+        return None
+    tx = _first_float(settings.get("wipe_tower_x"))
+    ty = _first_float(settings.get("wipe_tower_y"))
+    if tx is None or ty is None:
+        return None
+    w = _first_float(settings.get("prime_tower_width"), 35.0)
+    x0, y0, x1, y1 = footprint
+    if x0 < tx + w and x1 > tx and y0 < ty + w and y1 > ty:
+        return (
+            f"Parts overlap the prime tower at ({tx:g}, {ty:g}); "
+            "move them with a different bed centre (e.g. --bed-centre 100,100)"
+        )
+    return None
 
 
 _NS = (
@@ -223,6 +250,11 @@ def build_project(
         f'<metadata name="BambuStudio:3mfVersion">1</metadata><resources>{"".join(objs)}</resources><build/></model>'
     )
     tx, ty = float(bed_centre[0]), float(bed_centre[1])
+    if warnings_out is not None:
+        footprint = (tx - size[0] / 2, ty - size[1] / 2, tx + size[0] / 2, ty + size[1] / 2)
+        msg = _prime_tower_warning(settings, len(filaments), footprint)
+        if msg:
+            warnings_out.append(msg)
     root = (
         f'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" {_NS}>'
         f'<metadata name="Application">OrcaSlicer-{escape(template.orca_version)}</metadata>'
