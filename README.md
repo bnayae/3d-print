@@ -1,29 +1,21 @@
 # 3d-print
 
-A Claude Code plugin that takes you from a print idea to a finished print on the **FlashForge AD5X** (4-slot IFS): it prepares the model, slices it, checks the printer, starts the print and watches it. No 3D printing experience needed.
+A Claude Code plugin that takes you from a print idea to a finished print on the **FlashForge AD5X** (with its 4-colour filament feeder): it prepares the model, slices it, checks the printer, starts the print and watches it. No 3D printing experience needed.
 
 <!-- demo.gif: render with `vhs docs/media/demo.tape` -->
 
 ## Quick start
 
-You need [Claude Code](https://claude.com/claude-code) (Claude Desktop or the VS Code extension), a Mac or Linux computer on the same Wi-Fi as the printer, and the printer in **LAN Only** mode.
+You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claude.com/claude-code) (it works in Claude Desktop and in the VS Code extension).
 
-1. **Install the tools:** [uv](https://docs.astral.sh/uv/) (`brew install uv`) and [OrcaSlicer 2.5.1](https://github.com/OrcaSlicer/OrcaSlicer/releases).
-2. **Add the plugin:** run `claude --plugin-dir "/path/to/3d-print"`, then type `/mcp` and check that `ad5x` is connected.
-3. **Tell it about your printer:** create `~/.config/3d-print/printer.env`:
+1. **Install** [uv](https://docs.astral.sh/uv/) (`brew install uv`) and [OrcaSlicer 2.5.1](https://github.com/OrcaSlicer/OrcaSlicer/releases).
+2. **Install the plugin** (once). Clone this repo, then in Claude Code type:
    ```
-   AD5X_HOST=192.168.1.50
-   AD5X_SERIAL=your-serial-number
-   AD5X_CHECK_CODE=your-check-code
+   /plugin marketplace add /path/to/3d-print
+   /plugin install 3d-print@3d-print
    ```
-   Host: the printer's IP (Settings → Network). Serial: Settings → About, or the label on the back. Check code: turn on **LAN Only** in Settings → Network.
-4. **Make one template** (once): in OrcaSlicer, slice any small single-colour PLA model with the *FlashForge AD5X 0.4 nozzle* profile, PLA, 0.20 mm, and export the sliced plate (`.gcode.3mf`). Then run:
-   ```
-   uv run --project "/path/to/3d-print/toolkit" 3dp setup --from "/path/to/test.gcode.3mf" --material PLA
-   ```
-5. **Say it:** open Claude Code in any folder and type `start a print project`.
-
-Stuck? See [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md).
+3. **Connect your printer and make your first template:** follow [Getting started](docs/getting-started.md) (about 10 minutes, once).
+4. **Say it:** `start a print project`.
 
 ## What you can say
 
@@ -37,7 +29,7 @@ Claude replies in your language (Hebrew works too) and asks before anything phys
 
 ## Docs
 
-- [Getting started](docs/getting-started.md): setup checklist and how to check it works
+- [Getting started](docs/getting-started.md): connect the printer, first template, check it works
 - [Printing](docs/printing.md): from project folder to a running print
 - [Troubleshooting](docs/troubleshooting.md): symptom, then fix
 

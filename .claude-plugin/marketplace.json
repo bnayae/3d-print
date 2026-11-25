@@ -1,0 +1,11 @@
+{
+  "name": "3d-print",
+  "owner": {"name": "Bnaya Eshet"},
+  "plugins": [
+    {
+      "name": "3d-print",
+      "source": "./",
+      "description": "Guided 3D printing for the FlashForge AD5X: find, design, slice and print from Claude Code"
+    }
+  ]
+}
