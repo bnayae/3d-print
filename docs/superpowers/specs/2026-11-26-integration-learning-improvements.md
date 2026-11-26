@@ -45,7 +45,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 ## R2. Kids' English while printing (mod)
 
-**R2.1** A pane "English כיף" for a 9-year-old Israeli child. It opens (or offers itself) when a print starts, and closes or pauses when the print needs the user.
+**R2.1** A pane "English כיף" for the user's children (Israeli, ages 9–11; **more than one learner**). It starts with **"who is playing?"**, a picker of the learners' names, and each learner has their own profile and level. It opens (or offers itself) when a print starts, and closes or pauses when the print needs the user.
 
 **R2.2** Short, playful activities: picture and word matching, listen and choose (TTS where available), build a sentence, simple spelling, mini-stories. Hebrew instructions, English practice. Topics: animals, colours, numbers, family, food, school, hobbies, and the current print's theme ("Sorting Hat", "hat", "magic").
 
@@ -54,7 +54,10 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 - **knows:** words and patterns answered correctly several times;
 - **practising:** recent mistakes, brought back with spaced repetition;
 - **likes:** favourite topics and activity types;
-- **level:** from a short, fun placement quiz in the first session.
+- **level:** from a short, fun placement quiz in the first session;
+- **stated interests:** what the parent said (hobbies, books, TV shows), used to theme the activities;
+- **asked interests:** the child may be asked, playfully, about more hobbies and favourites, which are added to the profile;
+- **observed motivation:** **never asked**. It's inferred from behaviour: time on each activity, completion versus skipping, retries, answer speed, streaks, and which topics and activity types keep them engaged. The pane adapts to it, for example by offering more of what holds attention.
 
 **R2.4** Content is generated with Claude (`$.model`), short, age-appropriate, encouraging, never shaming, with rewards (stars or streaks).
 
@@ -111,7 +114,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 ## Open questions for the user
 
-1. The child's name or nickname for the English pane, and what he likes most (for example Minecraft, football, animals, Harry Potter).
+1. ~~Children's names and interests~~: answered 2026-11-26 (two learners; kept only in their private profiles).
 2. Approval of this spec and of the order: R1 → R3 → R2 → R4.
 
 ## Acceptance (per part)
