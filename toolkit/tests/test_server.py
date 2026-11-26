@@ -387,3 +387,36 @@ def test_send_gcode_passes_allow_listed_commands(server, monkeypatch, cmd):
 def test_send_gcode_description_mentions_allow_list(server):
     d = {t.name: t.description for t in tools(server)}["send_gcode"]
     assert "set_temperature" in d and "allow" in d.lower()
+
+
+class SlowListingHttp(FakeHttp):
+    """The AD5X lists a new file a moment after the upload returns (seen on fw 3.1.8)."""
+
+    def __init__(self, appear_after):
+        super().__init__([])
+        self.polls, self.appear_after = 0, appear_after
+
+    def upload(self, path, *_):
+        self.calls.append(("upload", path.name))
+
+    def gcode_list(self):
+        self.polls += 1
+        return [{"gcodeFileName": "hat.gcode.3mf", "gcodeToolCnt": 1}] if self.polls >= self.appear_after else []
+
+
+def test_upload_waits_until_printer_lists_the_file(server, monkeypatch, tmp_path):
+    http = SlowListingHttp(appear_after=3)
+    monkeypatch.setattr(server, "_http", lambda: http)
+    monkeypatch.setattr(server, "_sleep", lambda s: None)
+    f = tmp_path / "hat.gcode.3mf"; f.write_bytes(b"x")
+    text = call(server, "upload", {"local_path": str(f)})
+    assert http.polls == 3 and "ready" in text and "1 tool" in text
+
+
+def test_upload_says_when_file_is_not_listed_yet(server, monkeypatch, tmp_path):
+    http = SlowListingHttp(appear_after=10**6)
+    monkeypatch.setattr(server, "_http", lambda: http)
+    monkeypatch.setattr(server, "_sleep", lambda s: None)
+    f = tmp_path / "hat.gcode.3mf"; f.write_bytes(b"x")
+    text = call(server, "upload", {"local_path": str(f)})
+    assert "has not listed it yet" in text and "list_files" in text

@@ -7,6 +7,7 @@ per call so tests can replace `_cfg`, `_http` and `_tcp`.
 from __future__ import annotations
 
 import functools
+import time
 import json
 import re
 from dataclasses import asdict
@@ -229,11 +230,23 @@ def set_light(on: bool) -> str:
     return _control("lightControl_cmd", {"status": "open" if on else "close"})
 
 
+LIST_WAIT_POLLS = 15  # ~15 s for the printer to list an uploaded file
+_sleep = time.sleep
+
+
 # --------------------------------------------------------------- high-impact
 @tool(f"[high-impact] Upload a local .gcode/.gcode.3mf file to the printer (does not start it). {ASK}")
 def upload(local_path: str) -> str:
-    _http().upload(Path(local_path), None)
-    return f"Uploaded {Path(local_path).name}."
+    http, name = _http(), Path(local_path).name
+    http.upload(Path(local_path), None)
+    # fw 3.1.8 lists a new file a moment after the upload returns; wait so the next
+    # call (file_tools / preflight) sees it.
+    for _ in range(LIST_WAIT_POLLS):
+        entry = next((e for e in http.gcode_list() if e.get("gcodeFileName") == name), None)
+        if entry is not None:
+            return f"Uploaded {name}; the printer lists it and it is ready ({entry.get('gcodeToolCnt', '?')} tool(s))."
+        _sleep(1.0)
+    return f"Uploaded {name}, but the printer has not listed it yet. Call list_files in a few seconds."
 
 
 @tool(
