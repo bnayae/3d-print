@@ -1,0 +1,122 @@
+# Improvements: in-editor integration, Hebrew UI, learning loop, kids' English
+
+Status: **draft, waiting for the user's approval**. Collected from the first real printing session (2026-11-25/26), the user's requests during it, and what the hardware taught us. Builds on `2026-11-25-3d-print-plugin-design.md`.
+
+## Why
+
+The first real prints worked, but the user wants:
+
+- the experience to live **inside VS Code** (and Claude Desktop), not spread across browser tabs and terminal text;
+- everything shown **in Hebrew**;
+- **printing time to be useful time**: a 9-year-old learns English while the printer works;
+- the plugin to **get better from every print**, with what we learn kept in one place and, with permission, shared publicly.
+
+## Standing user preferences (apply to everything below)
+
+| # | Preference | Source |
+| --- | --- | --- |
+| P1 | Reply in **Hebrew**. Every UI (panes, bands, cards, viewer pages) is Hebrew-first and RTL (`dir="rtl"`, `lang="he"`), with numbers and units kept readable. Code, commands, commits and repo docs stay English. | 2026-11-26 |
+| P2 | **No technical steps for the user.** Claude does templates, slicing and settings, and only shows the result (preview, time, filament) for approval. The user never operates OrcaSlicer. | 2026-11-25 |
+| P3 | **Novice-guided physical actions:** recommend and explain, one clear OK, act, verify, report. The user does only hands-on work. | 2026-11-25 |
+| P4 | **Filament test before every print**, and continue only after the user says they saw the filament come out. | 2026-11-26 |
+| P5 | **Every print gets a 3D viewer** with free scaling (uniform or per-axis) and fit-to-bed, shown before slicing and again with the exact estimate before printing. | 2026-11-25 (built: plugin 0.2.0) |
+| P6 | Projects live under one **projects folder** (`PROJECTS_DIR`, default `~/Documents/3d-print-projects`), in sub-folders such as `harry-potter/sorting-hat`. | 2026-11-25 (built: 0.1.1) |
+| P7 | **Legal safety first**: MIT repo, licence policy in `CLAUDE.md`, model licences recorded, nothing third-party in the repo. | 2026-11-25 |
+
+## R1. Print workspace inside the editor (mod)
+
+Shipped **inside the `3d-print` plugin** as a hooks module, so installing the plugin installs it. Must work in VS Code; Claude Desktop and the terminal get the same content with their richer elements where available.
+
+**R1.1 Print pane** (`$.ui.open`, beside the chat; title "הדפסה"):
+
+- **Stage tracker:** רעיון → מודל → גודל → חיתוך → בדיקת פילמנט → הדפסה → משוב, with the current stage highlighted, read from `PROJECT.md`.
+- **3D preview:** VS Code mods have `Svg` but no WebGL/`Client`, so render a shaded projection of the simplified mesh as SVG, with rotate buttons (±45°, top view) and a "צפייה מלאה" link to the interactive viewer (P5). Desktop may use `Client` for real WebGL later.
+- **Filament slots:** four swatches (colour, material, has-filament), the active slot marked, and the slot each tool is mapped to.
+- **Print status:** progress bar, layer N/M, time left, nozzle and bed temperature, errors in red with the recovery hint.
+- **Actions:** buttons only for read-only or routine things, such as refresh and the light. Physical high-impact actions (start, cancel, clear plate, upload) stay in the chat with their explicit OK (P3).
+
+**R1.2 Band above the prompt** during a print: `🖨️ <project> · <colour swatch> · שכבה 30/123 · 41% · עוד ~9 דק׳`, gone when idle. A toast on first layer, completion and error.
+
+**R1.3 Cards on tool rows:** `ifs_slots` as colour swatches, `preflight` as a ✅/❌ card, `load_slot` as a step timeline (1→2→3→6), and the build result as time and grams plus a thumbnail.
+
+**R1.4 Data source:** the mod polls read-only printer state through a toolkit command (new `3dp status --json`: `/detail` plus the slots, secrets redacted) every 10 s while printing and every 60 s when idle. It never sends printer commands itself.
+
+**R1.5 Tab when reasonable:** the full interactive viewer (artifact or local HTML) can open in a separate tab or window. The pane stays the main view.
+
+## R2. Kids' English while printing (mod)
+
+**R2.1** A pane "English כיף" for a 9-year-old Israeli child. It opens (or offers itself) when a print starts, and closes or pauses when the print needs the user.
+
+**R2.2** Short, playful activities: picture and word matching, listen and choose (TTS where available), build a sentence, simple spelling, mini-stories. Hebrew instructions, English practice. Topics: animals, colours, numbers, family, food, school, hobbies, and the current print's theme ("Sorting Hat", "hat", "magic").
+
+**R2.3 Learner profile, remembered across sessions:**
+
+- **knows:** words and patterns answered correctly several times;
+- **practising:** recent mistakes, brought back with spaced repetition;
+- **likes:** favourite topics and activity types;
+- **level:** from a short, fun placement quiz in the first session.
+
+**R2.4** Content is generated with Claude (`$.model`), short, age-appropriate, encouraging, never shaming, with rewards (stars or streaks).
+
+**R2.5 Privacy:** the profile is stored only on this computer (`~/.config/3d-print/learner/`, or the mod's `$.store`). It is **never** written to the repo, project folders, GitHub, logs or shared stats.
+
+**R2.6** Possibly a separate plugin or mod, since it's useful beyond printing; it hooks into print start and end. Decide at planning.
+
+## R3. Central learning loop (local)
+
+**R3.1 One central folder** for all projects: `~/Documents/3d-print-projects/_learning/`, visible on the computer and outside any repo.
+
+- `lessons.md`: what we learned, in plain words, newest first.
+- `issues.jsonl`: one record per event, with date, project, plugin version, firmware, category (filament / slicing / packaging / mapping / adhesion / design / plugin-bug / UX), severity, what happened, root cause, fix, status (open / fixed / workaround), and links (commit, project log line).
+
+**R3.2 Automatic capture:** every print feedback (design quality, strength, assembly), every printer error, every cancelled print and every plugin bug found during use adds a record. The skills write it, and the user is never asked to fill a form.
+
+**R3.3 Statistics:** a small summary of the most common categories, repeat issues and fix rate, shown in the pane and in `lessons.md`. It is the improvement plan: open items become plugin tasks.
+
+**R3.4** Skills read `lessons.md` before slicing and printing, so the next print benefits. This extends the design's `lessons.md` and `calibration.json`.
+
+## R4. Sharing with GitHub (opt-in)
+
+**R4.1** Nothing leaves the computer without an explicit "yes" for each share.
+
+**R4.2** What is shared is an **anonymised summary**: no paths, IPs, serials, names, child data or model files; only category, firmware, plugin version, symptom, cause and fix.
+
+**R4.3** Target: GitHub Issues on the public plugin repo (once it exists). One issue per distinct problem, with labels by category. A recurrence adds a count or comment to the existing issue instead of a new one, so labels and counts give the "most common" statistics without flooding.
+
+**R4.4** To decide at planning: issues versus GitHub Discussions versus a periodic `docs/field-reports.md` PR. The leaning is issues, for deduplication and labels.
+
+## R5. Findings from the real runs (fix or keep)
+
+| # | Finding | State |
+| --- | --- | --- |
+| F1 | One-colour IFS print needs `useMatlStation=true` (false printed with no filament) | fixed 58cb771 |
+| F2 | Printer lists an uploaded file only after a moment | fixed e25467c (upload waits) |
+| F3 | Load takes 128–161 s; the old 180 s timeout was too tight | fixed (300 s) |
+| F4 | `currentLoadSlot` shows the previous slot during warm-up and switches when layer 1 starts | documented df00e28; the pane must not alarm on it |
+| F5 | Estimates miss the warm-up (bed heat, optional leveling, filament load): about 7 min without leveling, about 9 min with | **todo**: show "total incl. warm-up" |
+| F6 | The printer forgets the loaded slot after power-off | documented; the feed test covers it (P4) |
+| F7 | A physically stuck filament can't be detected by sensors (`hasFilament` true) | P4: the user confirms by eye; no camera on this unit |
+| F8 | The package thumbnail is a flat silhouette | **todo**: shaded preview (as in R1.1) |
+| F9 | "Cleaning" stray triangles opened a hole in a rim; Orca then reported "empty first layer" | skill updated; **todo**: `3dp inspect` reports such faces instead of inviting removal |
+| F10 | No template, and the user won't use Orca | skill: discover existing GUI exports on disk; **todo**: build a template without the GUI |
+| F11 | The camera is optional (absent here) | skills must not depend on `camera_snapshot` |
+| F12 | Remaining protocol verdicts (unload, cancel load, extrude, home, G29, clear plate) | **todo** (`docs/ad5x-protocol.md`) |
+| F13 | MakerWorld blocks automated reading (403); the 3MF metadata holds title, designer and licence | **todo**: read licence and author from 3MF metadata automatically |
+| F14 | VHS demo GIF still not rendered (needs the user's OK for `brew install vhs`) | open |
+
+## Parked work (not dropped)
+
+- Medusa coin (sliced, viewer published) and the TwinFlow lace lock (waiting for download) are on hold by the user's choice (2026-11-26).
+- Original Stages 2–5 (model search and source ranking, design helper, optimisation, feedback) from the first design.
+
+## Open questions for the user
+
+1. The child's name or nickname for the English pane, and what he likes most (for example Minecraft, football, animals, Harry Potter).
+2. Approval of this spec and of the order: R1 → R3 → R2 → R4.
+
+## Acceptance (per part)
+
+- **R1:** during a real print, the VS Code pane and band update on their own, the slots and stage are correct, and no physical action can be triggered from the pane.
+- **R2:** a print start offers the English pane; a session of activities updates the profile; the next session resumes what needs practice; no child data exists outside `~/.config/3d-print/`.
+- **R3:** a cancelled print and a post-print feedback each add an `issues.jsonl` record and a `lessons.md` line without the user filling anything in; the stats show counts by category.
+- **R4:** a share shows the exact anonymised text first, posts only after "yes", and a repeat problem updates the existing issue.
