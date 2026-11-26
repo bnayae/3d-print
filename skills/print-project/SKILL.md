@@ -11,7 +11,7 @@ When the user already has a model or sliced file and asks to print, slice or sen
 
 ## Ground rules
 
-- **Answer in the user's language.** The user often writes in Hebrew; reply in Hebrew then, keeping file names, commands and tool names as they are.
+- **Language and people.** Read `~/.config/3d-print/user.md` if it exists: the preferred language, how to format it, and who in the household may use a project. Find out who is using this project (an adult or a child), record it under **People** in `PROJECT.md`, and answer in that person's language. For Hebrew (or another right-to-left language), start every line, bullet and heading with a word in that language, or with an RLM mark (U+200F) when it must start with Latin text, a number or code, and avoid tables, so the chat aligns right. Keep file names, commands, tool names and error codes unchanged.
 - The user is new to 3D printing. Use plain words, explain a term the first time it appears, one short sentence on why a step matters.
 - Never ask what `PROJECT.md`, the project's files or the printer already answer. Pre-fill and show for confirmation instead.
 - Mark the suggested answer "(recommended)" so the user can simply accept it.
@@ -39,11 +39,11 @@ Projects live under the **projects folder**: `PROJECTS_DIR` (env var or a line i
    ```
 
    The JSON `outputs.dir` is the full path; use it from then on. An absolute path is used as-is.
-   This creates `PROJECT.md`, `log.md`, `source/`, `preview/` and `print/`, and never overwrites existing files. Write the user's idea, in their words, into the **Brief** section.
+   This creates `PROJECT.md`, `log.md`, `source/`, `preview/` and `print/`, and never overwrites existing files. Write the user's idea, in their words, into the **Brief** section, and who is using the project into **People**.
 
 ## Step 2: read the state
 
-Read `PROJECT.md` (sections: Brief, Decisions, Source model, Parameters, Status, Next step) and skim the folder:
+Read `PROJECT.md` (sections: People, Brief, Decisions, Source model, Parameters, Status, Next step) and skim the folder:
 
 | Evidence | Stage it suggests |
 | --- | --- |

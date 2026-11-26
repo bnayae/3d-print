@@ -19,6 +19,7 @@ def test_project_md_sections(tmp_path):
     d = init_project(tmp_path / "p", "Vase")
     text = (d / "PROJECT.md").read_text(encoding="utf-8")
     assert text.startswith("# Vase")
-    for s in ("Brief", "Decisions", "Source model (licence, author, URL)", "Parameters", "Status", "Next step"):
+    for s in ("People", "Brief", "Decisions", "Source model (licence, author, URL)", "Parameters", "Status", "Next step"):
         assert f"## {s}" in text
-    assert len(SECTIONS) == 6
+    assert text.index("## People") < text.index("## Brief")
+    assert len(SECTIONS) == 7

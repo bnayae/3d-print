@@ -9,7 +9,7 @@ Report how a print is going, control it (pause, resume, cancel) and walk the use
 
 ## Ground rules
 
-- **Answer in the user's language** (often Hebrew); keep tool names, file names and error codes unchanged.
+- **Language and people.** Read `~/.config/3d-print/user.md` if it exists: the preferred language, how to format it, and who in the household may use a project. Find out who is using this project (an adult or a child), record it under **People** in `PROJECT.md`, and answer in that person's language. For Hebrew (or another right-to-left language), start every line, bullet and heading with a word in that language, or with an RLM mark (U+200F) when it must start with Latin text, a number or code, and avoid tables, so the chat aligns right. Keep file names, commands, tool names and error codes unchanged.
 - Plain words for a user new to 3D printing; one sentence on why a step matters; mark the suggested answer "(recommended)".
 - Printer tools are the ad5x MCP tools. Read-only ones (`printer_status`, `ifs_slots`, `list_files`, `file_tools`, `camera_snapshot`, `preflight`) need no permission; call them freely instead of asking the user what the printer shows.
 - **Physical-action pattern** for every other call: recommend + explain why → one clear OK → act → verify (result fields, `printer_status`, `camera_snapshot`) → report in plain words. Routine (`load_slot`, `unload_slot`, `cancel_load`, `set_slot`, `extrude`, `home`, `set_light`): one line, batchable. High-impact (`pause`, `resume`, `cancel`, `set_temperature`, `clear_plate`, `level`, `upload`, `start_print`, `send_gcode`): summary, then an explicit OK.

@@ -21,6 +21,8 @@ The first real prints worked, but the user wants:
 | P4 | **Filament test before every print**, and continue only after the user says they saw the filament come out. | 2026-11-26 |
 | P5 | **Every print gets a 3D viewer** with free scaling (uniform or per-axis) and fit-to-bed, shown before slicing and again with the exact estimate before printing. | 2026-11-25 (built: plugin 0.2.0) |
 | P6 | Projects live under one **projects folder** (`PROJECTS_DIR`, default `~/Documents/3d-print-projects`), in sub-folders such as `harry-potter/sorting-hat`. | 2026-11-25 (built: 0.1.1) |
+| P8 | **Language by context:** English while developing this repo (code, specs, plans). Hebrew (P1) in print projects and in the UI. Each project records who uses it under **People** in `PROJECT.md`. Personal settings live in the local `~/.config/3d-print/user.md`; the public plugin stays language-neutral and holds no personal data. | 2026-11-26 |
+| P9 | **Local install always current:** the plugin is installed at user scope, and after every feature `scripts/update-local-install.sh` bumps the version and updates the install. | 2026-11-26 |
 | P7 | **Legal safety first**: MIT repo, licence policy in `CLAUDE.md`, model licences recorded, nothing third-party in the repo. | 2026-11-25 |
 
 ## R1. Print workspace inside the editor (mod)
@@ -45,7 +47,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 ## R2. Kids' English while printing (mod)
 
-**R2.1** A pane "English כיף" for the user's children (Israeli, ages 9–11; **more than one learner**). It starts with **"who is playing?"**, a picker of the learners' names, and each learner has their own profile and level. It opens (or offers itself) when a print starts, and closes or pauses when the print needs the user.
+**R2.1** A pane "English כיף" for learners, typically Hebrew-speaking children of about 9 to 12, **possibly several per household**. It starts with **"who is playing?"**. Each learner picks a nickname (no real names are stored) and has their own profile and level. It opens (or offers itself) when a print starts, and closes or pauses when the print needs the user.
 
 **R2.2** Short, playful activities: picture and word matching, listen and choose (TTS where available), build a sentence, simple spelling, mini-stories. Hebrew instructions, English practice. Topics: animals, colours, numbers, family, food, school, hobbies, and the current print's theme ("Sorting Hat", "hat", "magic").
 
@@ -55,8 +57,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 - **practising:** recent mistakes, brought back with spaced repetition;
 - **likes:** favourite topics and activity types;
 - **level:** from a short, fun placement quiz in the first session;
-- **stated interests:** what the parent said (hobbies, books, TV shows), used to theme the activities;
-- **asked interests:** the child may be asked, playfully, about more hobbies and favourites, which are added to the profile;
+- **interests:** at the start of each project or session, ask whoever is using it, playfully, what they like (hobbies, books, shows, games) and what they're doing now, and theme the activities with that;
 - **observed motivation:** **never asked**. It's inferred from behaviour: time on each activity, completion versus skipping, retries, answer speed, streaks, and which topics and activity types keep them engaged. The pane adapts to it, for example by offering more of what holds attention.
 
 **R2.4** Content is generated with Claude (`$.model`), short, age-appropriate, encouraging, never shaming, with rewards (stars or streaks).
@@ -114,7 +115,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 ## Open questions for the user
 
-1. ~~Children's names and interests~~: answered 2026-11-26 (two learners; kept only in their private profiles).
+1. ~~Learner names~~: decided 2026-11-26. No names are stored; ask each project's user what they like, and observe engagement.
 2. Approval of this spec and of the order: R1 → R3 → R2 → R4.
 
 ## Acceptance (per part)

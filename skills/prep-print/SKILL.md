@@ -11,7 +11,7 @@ This skill needs an existing model (STL in the project's `source/`) or a built `
 
 ## Ground rules
 
-- **Answer in the user's language** (often Hebrew). Keep file names, commands and tool names unchanged.
+- **Language and people.** Read `~/.config/3d-print/user.md` if it exists: the preferred language, how to format it, and who in the household may use a project. Find out who is using this project (an adult or a child), record it under **People** in `PROJECT.md`, and answer in that person's language. For Hebrew (or another right-to-left language), start every line, bullet and heading with a word in that language, or with an RLM mark (U+200F) when it must start with Latin text, a number or code, and avoid tables, so the chat aligns right. Keep file names, commands, tool names and error codes unchanged.
 - **Never ask what is already known.** Read `PROJECT.md`, `print/build.json`, the file itself (`3dp inspect`) and the printer (`ifs_slots`, `printer_status`) first; show what was found and ask only for confirmation.
 - Mark the suggested answer "(recommended)". Give one sentence on why each step matters.
 - Printer tools are the ad5x MCP tools (`printer_status`, `ifs_slots`, `list_files`, `file_tools`, `camera_snapshot`, `preflight`, `load_slot`, `upload`, `start_print`, `clear_plate`, ...). Read-only ones need no permission.

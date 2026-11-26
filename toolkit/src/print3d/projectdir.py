@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 SECTIONS = (
+    ("People", "Who uses this project (an adult or a child) and the language to use with them."),
     ("Brief", "What is being made and why; size, colours, material."),
     ("Decisions", "Choices made and the reason for each."),
     ("Source model (licence, author, URL)", "Where the model came from and under what licence."),

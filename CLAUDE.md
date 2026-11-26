@@ -62,6 +62,9 @@ The user's machine runs the review with the plugin's `upstream-review` skill. A 
 
 ## Working rules
 
+- **Language:** work on this repo (code, specs, plans, reviews, commits) in English. Print projects and every UI (panes, viewer pages) follow the user's local profile `~/.config/3d-print/user.md`; for this user that's Hebrew, right-aligned. Never write personal or household details (names, children, hobbies) into the repo; it's public.
+- **Keep this machine's install current:** the plugin is installed at user scope from this repo's local marketplace. After every feature commit, run `scripts/update-local-install.sh`, which bumps the patch version if needed and updates the install.
+
 - The user is new to 3D printing. Do printer actions **for** them over the network whenever the API allows, instead of sending them to the printer's screen. For every physical action (load or unload filament, heat, home, level, start, cancel, clear plate): recommend and explain why, get one clear OK, act, then verify (progress fields, camera snapshot) and report. Read-only calls are fine anytime. Confirmation levels are in the design doc, §7.1.
 - Before any multi-colour or large print, run the pre-print colour check described in `../hello-3d-print/CLAUDE.md`.
 - Secrets (`AD5X_SERIAL`, `AD5X_CHECK_CODE`, site logins) live in env vars or an ignored local file. Never print, commit or log them.
