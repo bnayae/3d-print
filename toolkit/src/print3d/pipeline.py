@@ -10,7 +10,7 @@ from pathlib import Path
 from print3d.errors import BadInput
 from print3d.slicing import orca
 from print3d.slicing.package import package_gcode
-from print3d.slicing.project3mf import Filament, Part, build_project
+from print3d.slicing.project3mf import BUILD_VOLUME, Filament, Part, build_project, parts_extent
 from print3d.slicing.template import load_template
 
 META_NAME = "Metadata/print3d.json"
@@ -52,6 +52,41 @@ def parse_overrides(items: list[str]) -> dict[str, str]:
     return out
 
 
+FIT_MARGIN = 5.0  # mm kept free on each side of the bed by --fit bed
+_SCALE_HINT = "Use --scale 0.8, --scale 80% or --scale X,Y,Z (e.g. 1,1,0.5), or --fit bed."
+
+
+def parse_scale(text: str | None) -> tuple[float, float, float]:
+    """'0.8', '80%' or 'X,Y,Z' (each may be a percentage) -> per-axis factors."""
+    if not text:
+        return (1.0, 1.0, 1.0)
+    items = [t.strip() for t in text.split(",")]
+    try:
+        vals = [float(t[:-1]) / 100 if t.endswith("%") else float(t) for t in items]
+    except ValueError:
+        raise BadInput(f"Bad --scale {text!r}", hint=_SCALE_HINT) from None
+    if len(vals) not in (1, 3) or not all(0 < v < 100 for v in vals):
+        raise BadInput(f"Bad --scale {text!r}", hint=_SCALE_HINT)
+    return (vals[0],) * 3 if len(vals) == 1 else tuple(vals)
+
+
+def fit_bed_scale(parts: list[Part]) -> float:
+    """Largest uniform factor that fits the bed with FIT_MARGIN on each side."""
+    x, y, z = parts_extent(parts)
+    room = BUILD_VOLUME - 2 * FIT_MARGIN
+    return float(min(room / x, room / y, BUILD_VOLUME / z))
+
+
+def resolve_scale(parts: list[Part], scale: str | None, fit: str | None) -> tuple[float, float, float]:
+    if fit and scale:
+        raise BadInput("Use either --scale or --fit, not both", hint=_SCALE_HINT)
+    if fit:
+        if fit != "bed":
+            raise BadInput(f"Unknown --fit {fit!r}", hint="The only fit is --fit bed.")
+        return (fit_bed_scale(parts),) * 3
+    return parse_scale(scale)
+
+
 def make_filaments(colours: list[str], material: str) -> list[Filament]:
     if not colours:
         raise BadInput("No --colour given", hint="Give one --colour #RRGGBB per filament, in order.")
@@ -65,18 +100,20 @@ def make_filaments(colours: list[str], material: str) -> list[Filament]:
 def create_project(
     parts: list[Part], filaments: list[Filament], material: str, out: Path,
     bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
 ) -> Path:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     template = load_template(material)
     build_project(parts, filaments, template, out, bed_centre=bed_centre, title=title,
-                  overrides=overrides or None, warnings_out=warnings)
+                  overrides=overrides or None, warnings_out=warnings, scale=scale)
     meta = {
         "parts": [{"stl": str(p.stl), "name": p.name, "filament": p.filament} for p in parts],
         "filaments": [{"colour": f.colour, "material": f.material} for f in filaments],
         "material": material.upper(),
         "bed_centre": list(bed_centre),
         "title": title,
+        "scale": scale[0] if len(set(scale)) == 1 else list(scale),
     }
     with zipfile.ZipFile(out, "a") as z:
         z.writestr(META_NAME, json.dumps(meta, ensure_ascii=False, indent=2))
@@ -121,13 +158,14 @@ def package_stage(gcode: Path, project: Path, out: Path) -> Path:
 def build_all(
     parts: list[Part], filaments: list[Filament], material: str, project: Path,
     bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
 ) -> dict:
     project = Path(project)
     package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
     # A failed build must not leave a previous run's results looking valid.
     (project.parent / "build.json").unlink(missing_ok=True)
     package.unlink(missing_ok=True)
-    create_project(parts, filaments, material, project, bed_centre, title, overrides, warnings)
+    create_project(parts, filaments, material, project, bed_centre, title, overrides, warnings, scale)
     res = slice_stage(project, project.parent / "slice")
     package_stage(res.gcode, project, package)
     info = {
@@ -135,6 +173,7 @@ def build_all(
         "total_g": res.total_g,
         "used_g": res.used_g,
         "tool_count": len(filaments),
+        "scale": scale[0] if len(set(scale)) == 1 else list(scale),
         "mapping": [{"tool": i, "slot": i + 1} for i in range(len(filaments))],
         "package": str(package),
         "project": str(project),

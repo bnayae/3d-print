@@ -11,6 +11,7 @@ from pathlib import Path
 
 from print3d import pipeline
 from print3d.config import projects_dir
+from print3d.viewer import DEFAULT_TRIANGLES, build_viewer
 from print3d.errors import BadInput, Print3dError
 from print3d.inspect import inspect_file
 from print3d.projectdir import init_project
@@ -29,6 +30,8 @@ def _add_project_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--set", action="append", default=[], dest="overrides", metavar="KEY=VALUE")
     p.add_argument("--bed-centre", default="110,110", metavar="X,Y")
     p.add_argument("--title", default="")
+    p.add_argument("--scale", default=None, metavar="FACTOR|X,Y,Z", help="0.8, 80%% or per-axis 1,1,0.5")
+    p.add_argument("--fit", default=None, choices=None, metavar="bed", help="largest size that fits the bed")
     p.add_argument("-o", "--out", required=True, type=Path)
 
 
@@ -52,6 +55,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", required=True, type=Path)
     p.add_argument("-o", "--out", required=True, type=Path)
     _add_project_args(sub.add_parser("build", help="project, slice and package in one go"))
+    p = sub.add_parser("preview", help="write the 3D viewer page (scale and fit to bed)")
+    p.add_argument("--part", action="append", default=[], metavar="STL:NAME:FILAMENT", required=True)
+    p.add_argument("--colour", action="append", default=[], metavar="#RRGGBB")
+    p.add_argument("--title", default="")
+    p.add_argument("--credit", default="", help="model credit line, e.g. 'by Jane, CC BY-NC'")
+    p.add_argument("--build", type=Path, help="build.json from 3dp build, for the time/filament estimate")
+    p.add_argument("--triangles", type=int, default=DEFAULT_TRIANGLES, help="display triangle budget")
+    p.add_argument("-o", "--out", required=True, type=Path)
     return ap
 
 
@@ -72,11 +83,17 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         target = a.dir.expanduser()
         target = target if target.is_absolute() else projects_dir() / target
         return {"dir": str(init_project(target, a.title))}, None
+    if a.command == "preview":
+        parts = [pipeline.parse_part(x) for x in a.part]
+        filaments = pipeline.make_filaments(a.colour, "PLA")
+        return build_viewer(parts, filaments, a.out, a.title, a.credit, a.build, a.triangles), \
+            "vertex-clustering simplification for display only"
     if a.command == "inspect":
         return inspect_file(a.file), "trimesh mesh analysis"
     if a.command == "project":
         args = _project_inputs(a)
-        return {"project": str(pipeline.create_project(*args, warnings))}, None
+        scale = pipeline.resolve_scale(args[0], a.scale, a.fit)
+        return {"project": str(pipeline.create_project(*args, warnings, scale)), "scale": list(scale)}, None
     if a.command == "slice":
         outdir = a.out or a.project.parent / "slice"
         r = pipeline.slice_stage(a.project, outdir)
@@ -84,7 +101,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
                 "total_g": r.total_g, "log": str(r.log)}, None
     if a.command == "package":
         return {"package": str(pipeline.package_stage(a.gcode, a.project, a.out))}, None
-    return pipeline.build_all(*_project_inputs(a), warnings), None  # build
+    args = _project_inputs(a)
+    return pipeline.build_all(*args, warnings, pipeline.resolve_scale(args[0], a.scale, a.fit)), None  # build
 
 
 def main(argv: list[str] | None = None) -> int:

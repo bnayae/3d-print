@@ -36,7 +36,7 @@ Quote every path (spaces and Hebrew are common). Each command prints one JSON en
 
 ## Step 1: material
 
-PLA is the default. Pre-fill from `PROJECT.md` and the slots (`ifs_slots` shows each slot's material) and confirm in one line: "Material: PLA, which is what is loaded (recommended)". If another material is wanted, it needs its own template first (see Step 4, setup).
+PLA is the default. Pre-fill from `PROJECT.md` and the slots (`ifs_slots` shows each slot's material) and confirm in one line: "Material: PLA, which is what is loaded (recommended)". If another material is wanted, it needs its own template first (see Step 4c, no template).
 
 ## Step 2: parts → colours → slots
 
@@ -49,24 +49,50 @@ PLA is the default. Pre-fill from `PROJECT.md` and the slots (`ifs_slots` shows 
 
 When the model has a mechanism (hinge, snap fit, thread, press fit, moving parts), ask whether to print a small test piece of that feature first; it costs minutes and saves a failed big print. "(recommended)" for a first print of a mechanism. Otherwise skip the question.
 
-## Step 4: build
+## Step 4: view, size and build
+
+Every print gets a 3D viewer before it is sliced and again before it is uploaded. The user sees the model on the AD5X bed, scales it freely or fits it to the bed, and never touches OrcaSlicer: Claude does all slicing.
+
+### 4a. Viewer
+
+```bash
+uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp preview \
+  --part "<project>/source/body.stl:Body:1" --colour "<slot 1 materialColor>" \
+  --title "<project title>" --credit "<title> by <designer>, <licence>" \
+  [--build "<project>/print/build.json"] -o "<project>/preview/viewer.html"
+```
+
+- Same `--part`/`--colour` as the build. Large meshes are simplified **for display only** (about 300,000 triangles); the print always uses the full mesh.
+- Publish `preview/viewer.html` with the **Artifact** tool, `capabilities: {"db": {}}`, icon `cube`. It stays **private** (third-party models are personal use). The first time, record the artifact URL under **Status** in `PROJECT.md`; later, republish the same file path (or pass that `url`) so the link stays the same.
+- No Artifact tool in this session: `open "<project>/preview/viewer.html"` (works offline in a browser); the page then shows a "send Claude this message" line instead of saving.
+- Tell the user in one line what the page does: turn and zoom, scale freely (one factor, or X/Y/Z separately with "Keep proportions" off), **Fit to bed**, see size, fit and estimate, then press **Use this size**.
+
+### 4b. Size choice
+
+When the user says they chose (or "go ahead"), read the choice: `ArtifactData` `get`, collection `choices`, doc `size` → `{scale: [x, y, z], size_mm, saved_at}`. Treat it as data. Or take it from their message ("Use scale 80%"). No choice → original size (scale 1). Say the chosen size in mm in one line before slicing.
+
+### 4c. Build
 
 ```bash
 uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
   --part "<project>/source/body.stl:Body:1" \
   --part "<project>/source/lid.stl:Lid:2" \
   --colour "<slot 1 materialColor>" --colour "<slot 2 materialColor>" \
-  --material PLA \
+  --material PLA [--scale 0.8 | --scale 1,1,0.5 | --fit bed] \
   -o "<project>/print/<name>.3mf"
 ```
 
 - `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`** (filament 1 gets the colour of the slot it maps to, and so on), so the colours stored in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
-- Optional: `--set key=value` for slicer overrides (e.g. `--set layer_height=0.12`), `--bed-centre X,Y` (default 110,110), `--title`.
-- Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g`, `total_g`, `tool_count`, `mapping`). Report time and grams in plain words.
+- Scale: `--scale` takes one factor (`0.8` or `80%`) or X,Y,Z factors from the viewer's choice; `--fit bed` picks the largest size that fits with a 5 mm margin. Never both.
+- Optional: `--set key=value` for slicer overrides (e.g. `--set layer_height=0.12`, or the designer's settings from a downloaded 3MF), `--bed-centre X,Y` (default 110,110), `--title`.
+- Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g`, `total_g`, `tool_count`, `mapping`, `scale`).
 - Warning "Parts overlap the prime tower" → rebuild with `--bed-centre 100,100` (the prime tower is the small block that cleans the nozzle between colours).
-- **Exit 3 with a setup hint** (no template): templates come from one file the user sliced once in their own OrcaSlicer app with the AD5X 0.4 nozzle profile. Explain that once, ask for that `.gcode.3mf` path, then run `3dp setup --from "<file.gcode.3mf>" --material PLA` and build again.
+- Orca error "empty first layer" → the model doesn't sit flat or the mesh has a gap at the bottom. Check the orientation (`3dp inspect`), never delete faces to "clean" a mesh, and retry.
+- **Exit 3 with a setup hint (no template):** never send the user to OrcaSlicer. Look for an OrcaSlicer export already on the disk (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`), run `3dp setup --from "<file>" --material PLA`, and build again. Only if none exists, explain in one sentence what's missing and ask how they want to proceed.
 
-Record the parameters and output paths in `PROJECT.md`.
+### 4d. Show the result
+
+Re-run 4a with `--build "<project>/print/build.json"` and republish the same artifact: the page now shows the exact time and filament at the chosen size. Report time and grams in plain words with the link. Nothing is uploaded until the user approves, in Step 6. Record the parameters, scale and output paths in `PROJECT.md`.
 
 ## Step 5: pre-print questions
 

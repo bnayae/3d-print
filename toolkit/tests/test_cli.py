@@ -201,3 +201,55 @@ def test_init_absolute_dir_is_used_as_is(capsys, home, tmp_path, monkeypatch):
     monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "projects"))
     code, env, _ = run(capsys, "init", tmp_path / "elsewhere")
     assert code == 0 and env["outputs"]["dir"] == str(tmp_path / "elsewhere")
+
+
+def _object_extent(proj):
+    import re as _re
+    xml = zipfile.ZipFile(proj).read("3D/Objects/object_1.model").decode()
+    xs = [float(v) for v in _re.findall(r'x="([-0-9.]+)"', xml)]
+    zs = [float(v) for v in _re.findall(r'z="([-0-9.]+)"', xml)]
+    return max(xs) - min(xs), min(zs), max(zs)
+
+
+@pytest.mark.parametrize("scale", ["0.5", "50%"])
+def test_project_scale_shrinks_mesh_and_is_recorded(capsys, template, stl, tmp_path, scale):
+    proj = tmp_path / "p.3mf"
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--scale", scale, "-o", proj)
+    assert code == 0, env.get("error")
+    width, zmin, zmax = _object_extent(proj)
+    assert width == pytest.approx(10.0) and zmin == pytest.approx(0) and zmax == pytest.approx(10.0)
+    assert json.loads(zipfile.ZipFile(proj).read("Metadata/print3d.json"))["scale"] == 0.5
+
+
+@pytest.mark.parametrize("scale", ["0", "-1", "abc", "20"])
+def test_project_scale_rejects_bad_or_oversize(capsys, template, stl, tmp_path, scale):
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--scale", scale, "-o", tmp_path / "p.3mf")
+    assert code == 2 and env["hint"]
+
+
+def test_project_scale_per_axis(capsys, template, stl, tmp_path):
+    proj = tmp_path / "p.3mf"
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--scale", "2,2,0.5", "-o", proj)
+    assert code == 0, env.get("error")
+    width, zmin, zmax = _object_extent(proj)
+    assert width == pytest.approx(40.0) and zmax - zmin == pytest.approx(10.0)
+    assert json.loads(zipfile.ZipFile(proj).read("Metadata/print3d.json"))["scale"] == [2.0, 2.0, 0.5]
+
+
+def test_project_fit_bed_picks_largest_uniform_scale(capsys, template, stl, tmp_path):
+    proj = tmp_path / "p.3mf"
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--fit", "bed", "-o", proj)
+    assert code == 0, env.get("error")
+    width, zmin, zmax = _object_extent(proj)
+    assert width == pytest.approx(210.0)  # 220 mm bed minus a 5 mm margin each side
+    assert json.loads(zipfile.ZipFile(proj).read("Metadata/print3d.json"))["scale"] == pytest.approx(10.5)
+
+
+def test_project_scale_and_fit_together_is_refused(capsys, template, stl, tmp_path):
+    code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--scale", "2", "--fit", "bed", "-o", tmp_path / "p.3mf")
+    assert code == 2

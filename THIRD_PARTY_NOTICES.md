@@ -15,3 +15,9 @@ installed from PyPI; none is copyleft-licensed.
 
 Transitive dependencies are checked by `toolkit/scripts/check_licenses.py`,
 which fails on GPL/AGPL and lists LGPL and unknown licences.
+
+Loaded by the 3D viewer page at view time (not shipped in this repo):
+
+| Package | Purpose | Licence |
+|---------|---------|---------|
+| three.js r128 (three@0.128.0) | 3D rendering and orbit controls in `viewer_page.html`, from jsDelivr with Subresource Integrity | MIT |

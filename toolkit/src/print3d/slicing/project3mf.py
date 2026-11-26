@@ -97,6 +97,12 @@ def read_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
     return verts, idx.reshape(-1, 3)
 
 
+def parts_extent(parts: list[Part]) -> np.ndarray:
+    """Overall X, Y, Z size in mm of all parts together, unscaled."""
+    allv = np.vstack([read_stl(p.stl)[0] for p in parts])
+    return allv.max(0) - allv.min(0)
+
+
 def mesh_xml(oid: int, v: np.ndarray, f: np.ndarray) -> str:
     vs = "".join(f'<vertex x="{a:.5f}" y="{b:.5f}" z="{c:.5f}"/>' for a, b, c in v)
     ts = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in f)
@@ -224,6 +230,7 @@ def build_project(
     flush: list[list[int]] | None = None,
     overrides: dict[str, str] | None = None,
     warnings_out: list[str] | None = None,
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
 ) -> Path:
     if not parts:
         raise BadInput("No parts given")
@@ -233,14 +240,15 @@ def build_project(
                 f"Part {p.name!r} uses filament {p.filament}, but only {len(filaments)} filament(s) are defined",
                 hint=f"Use a filament number from 1 to {len(filaments)}.",
             )
-    meshes = [read_stl(p.stl) for p in parts]
+    factor = np.asarray(scale, dtype=np.float64)
+    meshes = [(v * factor, f) for v, f in (read_stl(p.stl) for p in parts)]
     allv = np.vstack([v for v, _ in meshes])
     lo, hi = allv.min(0), allv.max(0)
     size = hi - lo
     if (size > BUILD_VOLUME).any():
         raise BadInput(
             f"Parts are {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm, larger than the {BUILD_VOLUME:.0f} mm build volume",
-            hint="Scale the model down to fit within 220 x 220 x 220 mm.",
+            hint="Scale it down (--scale) or use --fit bed for the largest size that fits.",
         )
     settings = widen_settings(template.settings, filaments, flush, overrides, warnings_out)
     centre = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])

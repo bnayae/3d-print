@@ -1,0 +1,264 @@
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a workbench — the build plate fills the left, a narrow spec sheet of size controls on the right; stacks on phones. */
+:root {
+  --bg: #eef1f3; --panel: #ffffff; --ink: #1b2329; --muted: #5d6a73; --line: #d5dbe0;
+  --accent: #1d6a86; --accent-ink: #ffffff; --ok: #2f7d4f; --warn: #b2541b; --stage: #dde3e7; --grid: #b9c3ca;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111619; --panel: #182025; --ink: #e4eaee; --muted: #93a1aa; --line: #2b363d;
+  --accent: #4fb0d1; --accent-ink: #0b1418; --ok: #6cc591; --warn: #f0965a; --stage: #1d262c; --grid: #3a4850; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111619; --panel: #182025; --ink: #e4eaee; --muted: #93a1aa; --line: #2b363d;
+  --accent: #4fb0d1; --accent-ink: #0b1418; --ok: #6cc591; --warn: #f0965a; --stage: #1d262c; --grid: #3a4850; color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; box-sizing: border-box; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; text-wrap: balance; }
+.credit { color: var(--muted); font-size: 13px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; height: calc(100% - 52px); min-height: 420px; }
+#stage { position: relative; background: var(--stage); border-radius: 6px; overflow: hidden; min-height: 320px; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+aside { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-width: 0; }
+h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; }
+.axes { display: grid; grid-template-columns: 20px 1fr 1fr; gap: 6px 8px; align-items: center; }
+.axes .lbl { font-family: var(--mono); font-weight: 500; color: var(--muted); }
+.field { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.field input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 500 14px var(--mono); padding: 6px 4px 6px 8px; font-variant-numeric: tabular-nums; }
+.field span { color: var(--muted); font-size: 12px; padding-right: 8px; }
+.field:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: 500 13px var(--sans); border-radius: 4px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 100%; padding: 10px; font-size: 14px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 99px; border: 1px solid currentColor; }
+.chip.ok { color: var(--ok); } .chip.bad { color: var(--warn); }
+.dims { font: 500 15px var(--mono); font-variant-numeric: tabular-nums; }
+.est { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-variant-numeric: tabular-nums; }
+.est dt { color: var(--muted); } .est dd { margin: 0; font-family: var(--mono); }
+.note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+#saved { font-size: 13px; margin: 8px 0 0; }
+.say { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.say code { flex: 1; min-width: 0; font: 13px var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  #stage { aspect-ratio: 1 / 1; max-width: 100%; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header>
+  <h1 id="title"></h1>
+  <span class="credit" id="credit"></span>
+</header>
+<main>
+  <div id="stage"><span class="hint">Drag to turn &middot; scroll or pinch to zoom &middot; bed 220 &times; 220 mm</span></div>
+  <aside>
+    <section>
+      <h2>Size on the bed</h2>
+      <div class="dims" id="dims"></div>
+      <p style="margin:8px 0 0"><span class="chip ok" id="fit"></span></p>
+    </section>
+    <section>
+      <h2>Scale</h2>
+      <label class="check"><input type="checkbox" id="lock" checked> Keep proportions</label>
+      <div class="row" style="margin-top:10px">
+        <input type="range" id="slider" min="10" max="400" step="1" value="100" aria-label="Scale in percent">
+        <div class="field" style="width:112px;flex:none"><input id="pct" type="number" min="1" step="1" value="100" aria-label="Scale percent"><span>%</span></div>
+      </div>
+      <div class="axes" style="margin-top:12px">
+        <span class="lbl">X</span><div class="field"><input id="px" type="number" min="1" step="1" aria-label="X percent"><span>%</span></div><div class="field"><input id="mx" type="number" min="0.1" step="0.1" aria-label="X millimetres"><span>mm</span></div>
+        <span class="lbl">Y</span><div class="field"><input id="py" type="number" min="1" step="1" aria-label="Y percent"><span>%</span></div><div class="field"><input id="my" type="number" min="0.1" step="0.1" aria-label="Y millimetres"><span>mm</span></div>
+        <span class="lbl">Z</span><div class="field"><input id="pz" type="number" min="1" step="1" aria-label="Z percent"><span>%</span></div><div class="field"><input id="mz" type="number" min="0.1" step="0.1" aria-label="Z millimetres"><span>mm</span></div>
+      </div>
+      <div class="btns" style="margin-top:12px">
+        <button id="fitbed" type="button">Fit to bed</button>
+        <button id="reset" type="button">Original size</button>
+      </div>
+    </section>
+    <section>
+      <h2>Estimate</h2>
+      <dl class="est" id="est"></dl>
+      <p class="note" id="estnote"></p>
+    </section>
+    <section>
+      <button class="primary" id="use" type="button">Use this size</button>
+      <p id="saved" hidden></p>
+      <div class="say" id="say" hidden><code id="saytext"></code><button id="copy" type="button">Copy</button></div>
+    </section>
+  </aside>
+</main>
+
+<script type="application/json" id="model">__MODEL_JSON__</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous"></script>
+<script>
+(() => {
+  const M = JSON.parse(document.getElementById("model").textContent);
+  const BED = M.bed, MARGIN = 5, base = M.size_mm;
+  const $ = id => document.getElementById(id);
+  $("title").textContent = M.title;
+  $("credit").textContent = M.credit || "";
+  let scale = [1, 1, 1];
+
+  // ---------- 3D scene (Z up in model space, rotated into three.js Y-up) ----------
+  const stage = $("stage");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.addEventListener("change", render);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(-150, 300, 200); scene.add(sun);
+  const world = new THREE.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);
+
+  const css = getComputedStyle(document.documentElement);
+  const tok = n => new THREE.Color(css.getPropertyValue(n).trim() || "#888");
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(BED[0], BED[1]),
+    new THREE.MeshBasicMaterial({ color: tok("--panel"), transparent: true, opacity: 0.9 }));
+  world.add(plate);
+  const gridMat = new THREE.LineBasicMaterial({ color: tok("--grid") });
+  const pts = [];
+  for (let i = -BED[0] / 2; i <= BED[0] / 2; i += 10) pts.push(i, -BED[1] / 2, 0.05, i, BED[1] / 2, 0.05);
+  for (let j = -BED[1] / 2; j <= BED[1] / 2; j += 10) pts.push(-BED[0] / 2, j, 0.05, BED[0] / 2, j, 0.05);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  world.add(new THREE.LineSegments(gg, gridMat));
+  const vol = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BED[0], BED[1], BED[2])),
+    new THREE.LineBasicMaterial({ color: tok("--grid"), transparent: true, opacity: 0.5 }));
+  vol.position.z = BED[2] / 2; world.add(vol);
+
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+  const display = hex => { // very dark filament would vanish on screen: lift it a little, display only
+    const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl);
+    if (hsl.l < 0.22) c.setHSL(hsl.h, hsl.s, 0.22); return c; };
+  const model = new THREE.Group(); world.add(model);
+  for (const p of M.parts) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(b64(p.positions)), 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(b64(p.indices)), 1));
+    g.computeVertexNormals();
+    model.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: display(p.colour), roughness: 0.55, metalness: 0.05 })));
+  }
+
+  function frame() {
+    const r = Math.max(BED[0], BED[1]) * 0.75;
+    camera.position.set(0, r * 1.05, r * 1.6);
+    controls.target.set(0, Math.min(40, base[2] * scale[2] / 2), 0);
+    controls.update();
+  }
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight || w;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render();
+  }
+  function render() { renderer.render(scene, camera); }
+  new ResizeObserver(resize).observe(stage);
+
+  // ---------- size logic ----------
+  const fmtMm = v => v.toFixed(1);
+  const pctOf = s => Math.round(s * 1000) / 10;
+  const fitScale = () => Math.min((BED[0] - 2 * MARGIN) / base[0], (BED[1] - 2 * MARGIN) / base[1], BED[2] / base[2]);
+  function fmtTime(sec) { const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+
+  function apply(next) {
+    scale = next.map(v => Math.max(0.01, v));
+    model.scale.set(scale[0], scale[1], scale[2]);
+    const size = base.map((b, i) => b * scale[i]);
+    $("dims").textContent = `${fmtMm(size[0])} \u00d7 ${fmtMm(size[1])} \u00d7 ${fmtMm(size[2])} mm`;
+    const room = [BED[0] - 2 * MARGIN, BED[1] - 2 * MARGIN, BED[2]];
+    const over = size.map((s, i) => s - room[i]);
+    const fit = $("fit");
+    if (over.every(o => o <= 0.001)) { fit.className = "chip ok"; fit.textContent = "Fits the AD5X bed"; }
+    else {
+      const names = ["wide", "deep", "tall"], i = over.indexOf(Math.max(...over));
+      fit.className = "chip bad"; fit.textContent = `Too ${names[i]} by ${fmtMm(over[i])} mm`;
+    }
+    const uniform = scale[0] === scale[1] && scale[1] === scale[2];
+    const p = pctOf(scale[0]);
+    $("slider").value = Math.min(400, Math.max(10, p)); $("pct").value = p;
+    ["x", "y", "z"].forEach((a, i) => {
+      if (document.activeElement !== $("p" + a)) $("p" + a).value = pctOf(scale[i]);
+      if (document.activeElement !== $("m" + a)) $("m" + a).value = fmtMm(size[i]);
+    });
+    $("pct").disabled = $("slider").disabled = !$("lock").checked && !uniform;
+    estimate(); render(); $("saved").hidden = true; $("say").hidden = true;
+  }
+
+  function estimate() {
+    const E = M.estimate, est = $("est"), note = $("estnote");
+    est.replaceChildren();
+    const add = (k, v) => { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; est.append(dt, dd); };
+    if (!E || !E.seconds) { add("Time", "after slicing"); add("Filament", "after slicing"); note.textContent = "Claude slices at the size you choose and gives the exact time and filament."; return; }
+    const vol = (scale[0] * scale[1] * scale[2]) / (E.scale[0] * E.scale[1] * E.scale[2]);
+    const same = Math.abs(vol - 1) < 1e-6;
+    add("Time", (same ? "" : "about ") + fmtTime(E.seconds * Math.pow(vol, 0.8)));
+    add("Filament", (same ? "" : "about ") + Math.round(E.total_g * vol) + " g");
+    note.textContent = same ? "Exact, from the slicer at this size." : "Rough guess from the last slice. Claude re-slices at the new size for exact numbers.";
+  }
+
+  $("slider").addEventListener("input", e => apply([+e.target.value / 100, +e.target.value / 100, +e.target.value / 100]));
+  $("pct").addEventListener("change", e => { const v = +e.target.value / 100; if (v > 0) apply([v, v, v]); });
+  ["x", "y", "z"].forEach((a, i) => {
+    $("p" + a).addEventListener("change", e => {
+      const v = +e.target.value / 100; if (!(v > 0)) return apply(scale);
+      apply($("lock").checked ? [v, v, v] : scale.map((s, j) => j === i ? v : s));
+    });
+    $("m" + a).addEventListener("change", e => {
+      const v = +e.target.value / base[i]; if (!(v > 0)) return apply(scale);
+      apply($("lock").checked ? [v, v, v] : scale.map((s, j) => j === i ? v : s));
+    });
+  });
+  $("lock").addEventListener("change", e => { if (e.target.checked) apply([scale[0], scale[0], scale[0]]); else apply(scale); });
+  $("fitbed").addEventListener("click", () => { const f = fitScale(); $("lock").checked = true; apply([f, f, f]); });
+  $("reset").addEventListener("click", () => { $("lock").checked = true; apply([1, 1, 1]); });
+
+  // ---------- hand the choice to Claude ----------
+  const choiceText = () => scale[0] === scale[1] && scale[1] === scale[2]
+    ? `Use scale ${pctOf(scale[0])}%`
+    : `Use scale X ${pctOf(scale[0])}%, Y ${pctOf(scale[1])}%, Z ${pctOf(scale[2])}%`;
+  let db = null;
+  (async () => {
+    try { db = (await window.claude?.use?.("db")) ?? null; } catch { db = null; }
+    if (!db) return;
+    try {
+      const snap = await db.doc("choices/size").get();
+      const s = snap.exists && snap.data().scale;
+      if (Array.isArray(s) && s.length === 3 && s.every(v => typeof v === "number" && v > 0)) {
+        $("lock").checked = s[0] === s[1] && s[1] === s[2]; apply(s);
+      }
+    } catch { /* no saved choice yet */ }
+  })();
+  $("use").addEventListener("click", async () => {
+    const size = base.map((b, i) => +(b * scale[i]).toFixed(2));
+    $("saytext").textContent = choiceText();
+    if (db) {
+      try {
+        await db.doc("choices/size").set({ scale: scale.map(v => +v.toFixed(4)), size_mm: size, saved_at: new Date().toISOString() });
+        $("saved").textContent = "Saved. Tell Claude to go ahead, and it re-slices at this size.";
+        $("saved").hidden = false; return;
+      } catch { /* fall through to the copy text */ }
+    }
+    $("saved").textContent = "Send Claude this message:"; $("saved").hidden = false; $("say").hidden = false;
+  });
+  $("copy").addEventListener("click", () => {
+    navigator.clipboard.writeText($("saytext").textContent).then(() => { $("copy").textContent = "Copied"; },
+      () => { const r = document.createRange(); r.selectNodeContents($("saytext")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  });
+
+  frame(); apply([1, 1, 1]); resize();
+})();
+</script>

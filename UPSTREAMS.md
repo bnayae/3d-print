@@ -10,6 +10,7 @@ Last full check: 2026-11-25
 
 | Project | License | Pinned (tag @ sha) | Use | Status | What it gives us / watch for |
 | --- | --- | --- | --- | --- | --- |
+| [mrdoob/three.js](https://github.com/mrdoob/three.js) | MIT | r128 (npm three@0.128.0) @ 3a5058266c4c | dependency (CDN, SRI-pinned) | adopted (viewer) | 3D viewer page (`toolkit/src/print3d/viewer_page.html`): `three.min.js` + `examples/js/controls/OrbitControls.js` from jsDelivr with sha384 integrity. Not vendored. Watch for: the non-module `examples/js` builds were removed in r160, so upgrading means moving to ES modules. |
 | [charmbracelet/vhs](https://github.com/charmbracelet/vhs) | MIT | version: pin when first rendered | dev tool | candidate | Scripts the demo GIF in `docs/media/demo.tape`. Dev tool only, never a dependency of the plugin. |
 | [morluto/rea](https://github.com/morluto/rea) | MIT | rea-agents-6.10.1 @ ca7fdb32454c | idea / dev tool | candidate | Reverse-engineering MCP. A dev-time tool for studying Orca-Flashforge's AD5X send flow and package format. Not shipped in the plugin. |
 | [flashforge-python-api](https://pypi.org/project/flashforge-python-api/) (GhostTypes/ff-5mp-api-py) | MIT | 1.6.0 (PyPI) | dependency or ported | candidate | AD5X HTTP and TCP client, IFS `materialMappings` (base64 JSON), parsing 3MF before upload. The GitHub repo returned 404 on 2026-11-25, so track PyPI. Watch for: AD5X firmware 3.x changes, upload header changes. |
