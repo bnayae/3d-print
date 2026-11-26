@@ -119,7 +119,9 @@ def test_print_gcode_single_colour_body():
     assert "materialMappings" not in seen["body"]
 
 
-def test_print_gcode_single_mapping_sends_materialmappings_without_station():
+def test_print_gcode_single_mapping_uses_the_station():
+    # fw 3.1.8, 2026-11-26: useMatlStation=false with one IFS mapping printed with NO filament
+    # (currentLoadSlot dropped to 0). A one-colour IFS print must use the station like a multi-colour one.
     seen = {}
 
     def handler(request):
@@ -127,9 +129,9 @@ def test_print_gcode_single_mapping_sends_materialmappings_without_station():
         return ok(request)
 
     client(handler).print_gcode("a.3mf", [ToolMapping(0, 3, "PLA", "#FF0000", "#FF0000")])
-    assert seen["body"]["useMatlStation"] is False
+    assert seen["body"]["useMatlStation"] is True
     assert seen["body"]["materialMappings"][0]["slotId"] == 3
-    assert "gcodeToolCnt" not in seen["body"]
+    assert seen["body"]["gcodeToolCnt"] == 1
 
 
 def test_no_host_is_bad_input_before_any_request():

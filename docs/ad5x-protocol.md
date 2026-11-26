@@ -37,8 +37,9 @@ Formats:
 | --- | --- |
 | `extrudeCtrl_cmd`, `homingCtrl_cmd`, `calibration_cmd` (G29 leveling) | not tested |
 | `stateCtrl_cmd setClearPlatform` | not tested |
-| `/uploadGcode`, `/printGcode` with `materialMappings` | not tested (covered by the Stage 1 acceptance run) |
-| Single-slot print with one mapping and `useMatlStation false` | not tested |
+| `/uploadGcode` | works. The file appears in `/gcodeList` a moment after the upload returns, so poll for it. |
+| `/printGcode` with `materialMappings` | works (starts, levels first, reports `printLayer`). |
+| One-colour print from an IFS slot | **differs**: `useMatlStation false` with one mapping makes the printer go through the motions with **no filament** (`currentLoadSlot` drops to 0). Send `useMatlStation true` and `gcodeToolCnt 1`, as for multi-colour. |
 
 ## Known colours
 

@@ -56,13 +56,11 @@ class HttpClient:
         }
         if mappings:
             validate_mappings(mappings, len(mappings))
-            # A single mapping still sends materialMappings (useMatlStation stays false):
-            # firmware behaviour for single-slot selection is NOT yet verified on firmware 3.1.8
-            # (protocol spike, Task 6); update this comment with the observed result.
+            # Any IFS mapping, one colour included, needs useMatlStation=true. Observed on fw 3.1.8
+            # (2026-11-26): false with one mapping made the printer feed nothing (currentLoadSlot 0).
             body["materialMappings"] = mappings_json(mappings)
-            if len(mappings) > 1:
-                body["useMatlStation"] = True
-                body["gcodeToolCnt"] = len(mappings)
+            body["useMatlStation"] = True
+            body["gcodeToolCnt"] = len(mappings)
         return self._post("/printGcode", **body)
 
     def upload(
@@ -86,9 +84,8 @@ class HttpClient:
         }
         if mappings:
             validate_mappings(mappings, len(mappings))
-            if len(mappings) > 1:
-                headers["useMatlStation"] = "true"
-                headers["gcodeToolCnt"] = str(len(mappings))
+            headers["useMatlStation"] = "true"  # one colour too, see print_gcode
+            headers["gcodeToolCnt"] = str(len(mappings))
             headers["materialMappings"] = mappings_header(mappings)
         with path.open("rb") as f:
             return self._request(
