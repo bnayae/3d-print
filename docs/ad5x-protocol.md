@@ -39,7 +39,7 @@ Formats:
 | `stateCtrl_cmd setClearPlatform` | not tested |
 | `/uploadGcode` | works. The file appears in `/gcodeList` a moment after the upload returns, so poll for it. |
 | `/printGcode` with `materialMappings` | works (starts, levels first, reports `printLayer`). |
-| One-colour print from an IFS slot | **differs**: `useMatlStation false` with one mapping makes the printer go through the motions with **no filament** (`currentLoadSlot` drops to 0). Send `useMatlStation true` and `gcodeToolCnt 1`, as for multi-colour. |
+| One-colour print from an IFS slot | **differs**: `useMatlStation false` with one mapping makes the printer go through the motions with **no filament** (`currentLoadSlot` drops to 0). Send `useMatlStation true` and `gcodeToolCnt 1`, as for multi-colour. Verified on slot 3: while warming up `currentLoadSlot` still shows the previous slot (1) for minutes, and it switches to the mapped slot when layer 1 starts, so don't judge the mapping from warm-up readings. |
 
 ## Known colours
 
