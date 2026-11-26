@@ -1,6 +1,6 @@
 # Improvements: in-editor integration, Hebrew UI, learning loop, kids' English
 
-Status: **draft, waiting for the user's approval**. Collected from the first real printing session (2026-11-25/26), the user's requests during it, and what the hardware taught us. Builds on `2026-11-25-3d-print-plugin-design.md`.
+Status: **draft**. The user will come back to fill in missing parts and decide how to continue (2026-11-26). Collected from the first real printing session (2026-11-25/26), the user's requests during it, and what the hardware taught us. Builds on `2026-11-25-3d-print-plugin-design.md`.
 
 ## Why
 
@@ -15,7 +15,7 @@ The first real prints worked, but the user wants:
 
 | # | Preference | Source |
 | --- | --- | --- |
-| P1 | Reply in **Hebrew**. Every UI (panes, bands, cards, viewer pages) is Hebrew-first and RTL (`dir="rtl"`, `lang="he"`), with numbers and units kept readable. Code, commands, commits and repo docs stay English. | 2026-11-26 |
+| P1 | Reply in **Hebrew**. Every UI (panes, bands, cards, viewer pages) is Hebrew-first and RTL (`dir="rtl"`, `lang="he"`), with numbers and units kept readable. Code, commands, commits and repo docs stay English. **Chat replies must right-align**: the VS Code chat sets each line's direction from its first strong letter, so every line, bullet and heading starts with a Hebrew word, or with an RLM mark (U+200F) when it must start with Latin text, a number or code; avoid tables in Hebrew replies. | 2026-11-26 |
 | P2 | **No technical steps for the user.** Claude does templates, slicing and settings, and only shows the result (preview, time, filament) for approval. The user never operates OrcaSlicer. | 2026-11-25 |
 | P3 | **Novice-guided physical actions:** recommend and explain, one clear OK, act, verify, report. The user does only hands-on work. | 2026-11-25 |
 | P4 | **Filament test before every print**, and continue only after the user says they saw the filament come out. | 2026-11-26 |
