@@ -1,4 +1,4 @@
-from print3d.projectdir import SECTIONS, init_project
+from print3d.projectdir import PRIVATE_DIR, SECTIONS, ensure_private_ignored, init_project
 
 
 def test_init_creates_layout_and_keeps_existing(tmp_path):
@@ -23,3 +23,22 @@ def test_project_md_sections(tmp_path):
         assert f"## {s}" in text
     assert text.index("## People") < text.index("## Brief")
     assert len(SECTIONS) == 7
+
+
+def test_init_creates_private_area(tmp_path):
+    d = init_project(tmp_path / "p", "Vase")
+    assert (d / PRIVATE_DIR).is_dir()
+    assert PRIVATE_DIR in (d / "PROJECT.md").read_text(encoding="utf-8")  # People points there
+
+
+def test_projects_root_gitignore_created_and_kept(tmp_path):
+    root = tmp_path / "projects"
+    root.mkdir()
+    ensure_private_ignored(root)
+    text = (root / ".gitignore").read_text()
+    assert f"{PRIVATE_DIR}/" in text.splitlines()
+    (root / ".gitignore").write_text("*.tmp\n")  # the user's own file: append, don't replace
+    ensure_private_ignored(root)
+    ensure_private_ignored(root)
+    lines = (root / ".gitignore").read_text().splitlines()
+    assert "*.tmp" in lines and lines.count(f"{PRIVATE_DIR}/") == 1

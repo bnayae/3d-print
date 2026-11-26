@@ -540,6 +540,6 @@ Later stages each add their own short docs page and update the README's "What yo
 
   Expected: `ok: true`, 4 tools, time and grams similar to the earlier CLI result.
 - [ ] **Step 3:** Variant spike (spec §7.3): build again with `--set layer_height=0.28`. Expected: it slices, and the time is lower.
-- [ ] **Step 4:** Through the skills, in a Claude Code session with the plugin (`claude --plugin-dir "/Users/you/Code/Printer 3D/3d-print"`): upload both packages (high-impact, user OK), then call `file_tools` on each. **Expected: `gcodeToolCnt == 4` for both.** This is the key acceptance check.
+- [ ] **Step 4:** Through the skills, in a Claude Code session with the plugin (`claude --plugin-dir "/path/to/3d-print"`): upload both packages (high-impact, user OK), then call `file_tools` on each. **Expected: `gcodeToolCnt == 4` for both.** This is the key acceptance check.
 - [ ] **Step 5:** Run `preflight` and the guided feed test of slots 1–4 with the user watching. Starting the actual print is the user's choice. If they choose to, use `start_print` with the mapping `tool i → slot i+1`, and record the outcome.
 - [ ] **Step 6:** Write `docs/acceptance/stage1.md` (redacted, with no secrets), then commit: `docs: stage 1 acceptance results`.

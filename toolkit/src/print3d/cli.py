@@ -14,7 +14,7 @@ from print3d.config import projects_dir
 from print3d.viewer import DEFAULT_TRIANGLES, build_viewer
 from print3d.errors import BadInput, Print3dError
 from print3d.inspect import inspect_file
-from print3d.projectdir import init_project
+from print3d.projectdir import ensure_private_ignored, init_project
 from print3d.slicing.template import setup_template
 
 
@@ -81,7 +81,11 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
     if a.command == "init":
         # A relative folder name lands under the projects folder; an absolute path is used as-is.
         target = a.dir.expanduser()
-        target = target if target.is_absolute() else projects_dir() / target
+        if not target.is_absolute():
+            root = projects_dir()
+            root.mkdir(parents=True, exist_ok=True)
+            ensure_private_ignored(root)
+            target = root / target
         return {"dir": str(init_project(target, a.title))}, None
     if a.command == "preview":
         parts = [pipeline.parse_part(x) for x in a.part]

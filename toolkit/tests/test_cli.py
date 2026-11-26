@@ -253,3 +253,10 @@ def test_project_scale_and_fit_together_is_refused(capsys, template, stl, tmp_pa
     code, env, _ = run(capsys, "project", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
                        "--scale", "2", "--fit", "bed", "-o", tmp_path / "p.3mf")
     assert code == 2
+
+
+def test_init_under_projects_dir_ignores_private_area(capsys, home, tmp_path, monkeypatch):
+    monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "projects"))
+    code, env, _ = run(capsys, "init", "a/b")
+    assert code == 0
+    assert "_private/" in (tmp_path / "projects" / ".gitignore").read_text().splitlines()
