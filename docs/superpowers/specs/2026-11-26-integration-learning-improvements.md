@@ -93,10 +93,10 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 | # | Finding | State |
 | --- | --- | --- |
-| F1 | One-colour IFS print needs `useMatlStation=true` (false printed with no filament) | fixed 58cb771 |
-| F2 | Printer lists an uploaded file only after a moment | fixed e25467c (upload waits) |
+| F1 | One-colour IFS print needs `useMatlStation=true` (false printed with no filament) | fixed de32afd |
+| F2 | Printer lists an uploaded file only after a moment | fixed 0de62c1 (upload waits) |
 | F3 | Load takes 128–161 s; the old 180 s timeout was too tight | fixed (300 s) |
-| F4 | `currentLoadSlot` shows the previous slot during warm-up and switches when layer 1 starts | documented df00e28; the pane must not alarm on it |
+| F4 | `currentLoadSlot` shows the previous slot during warm-up and switches when layer 1 starts | documented bc46043; the pane must not alarm on it |
 | F5 | Estimates miss the warm-up (bed heat, optional leveling, filament load): about 7 min without leveling, about 9 min with | **todo**: show "total incl. warm-up" |
 | F6 | The printer forgets the loaded slot after power-off | documented; the feed test covers it (P4) |
 | F7 | A physically stuck filament can't be detected by sensors (`hasFilament` true) | P4: the user confirms by eye; no camera on this unit |
