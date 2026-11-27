@@ -108,6 +108,32 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 | F13 | MakerWorld blocks automated reading (403); the 3MF metadata holds title, designer and licence | **todo**: read licence and author from 3MF metadata automatically |
 | F14 | VHS demo GIF still not rendered (needs the user's OK for `brew install vhs`) | open |
 
+## R6. Spec-driven print projects
+
+**Why:** a project should be resumable from its files alone, not by digging through an old chat session.
+
+**R6.1** Every project has a **`SPEC.md`**: the source of truth for *what* we want and why. `PROJECT.md` stays the *state* (status, files, next step), and `log.md` the dated history.
+
+**R6.2** `SPEC.md` sections: **Goal** (what and why, in the user's words), **People** (roles only; personal details in `_private/`), **Requirements** (size, colours, material, function, strength, look), **Constraints** (printer, time, budget, licence), **Model** (chosen source, licence, author, URL, or "design from scratch"), **Acceptance** (how we'll know it came out right), **Decisions** (date, decision, reason), **Open questions**.
+
+**R6.3** The conversation ends in the spec: when the user describes what they want, the skill drafts or updates `SPEC.md`, shows the change in plain words, and confirms. Every later decision (size, colour, material, layer height, a redesign) is added to **Decisions** in the same turn.
+
+**R6.4** Resuming (a new session, or "נמשיך") starts by reading `SPEC.md`, then `PROJECT.md`. Re-running a project (print it again, in another colour) works from the spec alone.
+
+**R6.5** `PROJECT.md` loses its Decisions section (now in the spec). Its Brief becomes a one-line summary that points to `SPEC.md`. Existing projects keep their files; `init` never overwrites.
+
+## R7. Setup skill: the project environment
+
+**R7.1** A skill **`print-setup`** prepares (and later repairs or upgrades) the environment for print projects. It is safe to rerun at any time and evolves with the plugin.
+
+**R7.2** It checks, reporting in the user's language with a plain fix for each item: the projects folder, the printer config (`printer.env` key names only, never values), OrcaSlicer, the slicing templates per material (finding an existing GUI export on disk when one is missing, P2), the local user profile `~/.config/3d-print/user.md` (preferred language, household roles), the `_private/` git-ignore, and the plugin version.
+
+**R7.3** It writes the **projects folder's `CLAUDE.md`**: a managed block between markers (`<!-- 3d-print:begin vN -->` … `<!-- 3d-print:end -->`) with how to work in print projects (skills, spec-driven flow, physical-action rules, filament test, viewer, privacy, language from `user.md`). Text outside the markers is the user's and is never touched. Rerunning replaces the block with the current plugin's version, which is how it evolves.
+
+**R7.4** `3dp init` gives each project its own small `CLAUDE.md` (managed block: read `SPEC.md` then `PROJECT.md`, use the plugin's skills) plus `SPEC.md`. Claude Code also loads the projects folder's `CLAUDE.md` as a parent, so opening a single project folder in VS Code still gets the shared rules.
+
+**R7.5** Backed by a toolkit command, `3dp env` (`--check` reports only), so the checks are testable and the skill stays short.
+
 ## Parked work (not dropped)
 
 - Medusa coin (sliced, viewer published) and the TwinFlow lace lock (waiting for download) are on hold by the user's choice (2026-11-26).
@@ -116,7 +142,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 ## Open questions for the user
 
 1. ~~Learner names~~: decided 2026-11-26. No names are stored; ask each project's user what they like, and observe engagement.
-2. Approval of this spec and of the order: R1 → R3 → R2 → R4.
+2. Approval of this spec and of the order: R1 → R3 → R2 → R4. (R6 and R7 were requested directly on 2026-11-27 and are built first.)
 
 ## Acceptance (per part)
 
