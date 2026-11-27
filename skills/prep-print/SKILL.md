@@ -12,7 +12,7 @@ This skill needs an existing model (STL in the project's `source/`) or a built `
 ## Ground rules
 
 - **Language and people.** Read `~/.config/3d-print/user.md` if it exists: the preferred language, how to format it, and who in the household may use a project. Find out who is using this project (an adult or a child), record the role under **People** in `PROJECT.md` (names and other personal details go only in the project's `_private/` folder, which git ignores), and answer in that person's language. For Hebrew (or another right-to-left language), start every line, bullet and heading with a word in that language, or with an RLM mark (U+200F) when it must start with Latin text, a number or code, and avoid tables, so the chat aligns right. Keep file names, commands, tool names and error codes unchanged.
-- **Never ask what is already known.** Read `PROJECT.md`, `print/build.json`, the file itself (`3dp inspect`) and the printer (`ifs_slots`, `printer_status`) first; show what was found and ask only for confirmation.
+- **Never ask what is already known.** Read `SPEC.md` (requirements and decisions), `PROJECT.md`, `print/build.json`, the file itself (`3dp inspect`) and the printer (`ifs_slots`, `printer_status`) first; show what was found and ask only for confirmation.
 - Mark the suggested answer "(recommended)". Give one sentence on why each step matters.
 - Printer tools are the ad5x MCP tools (`printer_status`, `ifs_slots`, `list_files`, `file_tools`, `camera_snapshot`, `preflight`, `load_slot`, `upload`, `start_print`, `clear_plate`, ...). Read-only ones need no permission.
 
@@ -36,11 +36,11 @@ Quote every path (spaces and Hebrew are common). Each command prints one JSON en
 
 ## Step 1: material
 
-PLA is the default. Pre-fill from `PROJECT.md` and the slots (`ifs_slots` shows each slot's material) and confirm in one line: "Material: PLA, which is what is loaded (recommended)". If another material is wanted, it needs its own template first (see Step 4c, no template).
+PLA is the default. Pre-fill from `SPEC.md` and the slots (`ifs_slots` shows each slot's material) and confirm in one line: "Material: PLA, which is what is loaded (recommended)". If another material is wanted, it needs its own template first (see Step 4c, no template).
 
 ## Step 2: parts → colours → slots
 
-1. List the parts (STL files in `source/`; run `3dp inspect "<file>"` for size and parts when unsure) and the colour each part should have, from `PROJECT.md`.
+1. List the parts (STL files in `source/`; run `3dp inspect "<file>"` for size and parts when unsure) and the colour each part should have, from `SPEC.md` Requirements.
 2. Call `ifs_slots` and show the four slots as a small table (slot, material, colour, has filament).
 3. Number filaments in order of first use: filament 1, 2, ... Each filament is one `--colour`. Propose **tool i → slot i+1** (filament 1 → slot 1), matching colours to what is already loaded where possible; if a colour sits in a different slot, propose that slot instead and say so.
 4. If a needed colour is not loaded, ask the user to place that spool (hands-on) and later record it with `set_slot(slot, material, colour)` (routine).
@@ -92,7 +92,7 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 
 ### 4d. Show the result
 
-Re-run 4a with `--build "<project>/print/build.json"` and republish the same artifact: the page now shows the exact time and filament at the chosen size. Report time and grams in plain words with the link. Nothing is uploaded until the user approves, in Step 6. Record the parameters, scale and output paths in `PROJECT.md`.
+Re-run 4a with `--build "<project>/print/build.json"` and republish the same artifact: the page now shows the exact time and filament at the chosen size. Report time and grams in plain words with the link. Nothing is uploaded until the user approves, in Step 6. Record the choices (size, scale, colours, material, layer height) as **Decisions** in `SPEC.md`, and the parameters and output paths in `PROJECT.md`.
 
 ## Step 5: pre-print questions
 

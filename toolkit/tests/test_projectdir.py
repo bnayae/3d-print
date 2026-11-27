@@ -1,4 +1,4 @@
-from print3d.projectdir import PRIVATE_DIR, SECTIONS, ensure_private_ignored, init_project
+from print3d.projectdir import PRIVATE_DIR, SECTIONS, SPEC_SECTIONS, ensure_private_ignored, init_project
 
 
 def test_init_creates_layout_and_keeps_existing(tmp_path):
@@ -19,10 +19,11 @@ def test_project_md_sections(tmp_path):
     d = init_project(tmp_path / "p", "Vase")
     text = (d / "PROJECT.md").read_text(encoding="utf-8")
     assert text.startswith("# Vase")
-    for s in ("People", "Brief", "Decisions", "Source model (licence, author, URL)", "Parameters", "Status", "Next step"):
+    for s in ("People", "Brief", "Source model (licence, author, URL)", "Parameters", "Status", "Next step"):
         assert f"## {s}" in text
+    assert "## Decisions" not in text and "SPEC.md" in text  # decisions live in the spec
     assert text.index("## People") < text.index("## Brief")
-    assert len(SECTIONS) == 7
+    assert len(SECTIONS) == 6
 
 
 def test_init_creates_private_area(tmp_path):
@@ -42,3 +43,25 @@ def test_projects_root_gitignore_created_and_kept(tmp_path):
     ensure_private_ignored(root)
     lines = (root / ".gitignore").read_text().splitlines()
     assert "*.tmp" in lines and lines.count(f"{PRIVATE_DIR}/") == 1
+
+
+def test_init_writes_spec_and_project_claude_md(tmp_path):
+    d = init_project(tmp_path / "p", "Vase")
+    spec = (d / "SPEC.md").read_text(encoding="utf-8")
+    assert spec.startswith("# Vase")
+    for name in ("Goal", "People", "Requirements", "Constraints", "Model", "Acceptance", "Decisions", "Open questions"):
+        assert f"## {name}" in spec
+    assert [n for n, _ in SPEC_SECTIONS][0] == "Goal"
+    claude = (d / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "<!-- 3d-print:begin" in claude and "SPEC.md" in claude and "PROJECT.md" in claude
+
+
+def test_init_keeps_user_spec_and_refreshes_only_the_managed_block(tmp_path):
+    d = init_project(tmp_path / "p", "Vase")
+    (d / "SPEC.md").write_text("my spec")
+    claude = d / "CLAUDE.md"
+    claude.write_text("my notes\n" + claude.read_text(encoding="utf-8").replace("SPEC.md", "OLD"))
+    init_project(d, "Vase")
+    assert (d / "SPEC.md").read_text() == "my spec"
+    text = claude.read_text(encoding="utf-8")
+    assert text.startswith("my notes\n") and "OLD" not in text and "SPEC.md" in text

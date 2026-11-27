@@ -40,7 +40,7 @@ After a print **finishes or is cancelled**, the printer will not start another j
 2. Take a `camera_snapshot`, show it, and ask the user to confirm the plate is physically empty.
 3. Call `clear_plate` (high-impact) and verify with `printer_status` that the state is ready.
 
-Then suggest recording the outcome: a short entry in the project's `log.md` (what went well, what failed, per part) and the **Status** in `PROJECT.md`.
+Then check the result against **Acceptance** in `SPEC.md` with the user, and record the outcome: a short entry in the project's `log.md` (what went well, what failed, per part), the **Status** in `PROJECT.md`, and any decision for next time (for example "print the tip slower") in `SPEC.md` **Decisions**.
 
 ## When something goes wrong
 

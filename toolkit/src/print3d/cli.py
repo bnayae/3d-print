@@ -11,6 +11,7 @@ from pathlib import Path
 
 from print3d import pipeline
 from print3d.config import projects_dir
+from print3d.environment import run_env
 from print3d.viewer import DEFAULT_TRIANGLES, build_viewer
 from print3d.errors import BadInput, Print3dError
 from print3d.inspect import inspect_file
@@ -44,6 +45,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("init", help="create a project folder")
     p.add_argument("dir", type=Path)
     p.add_argument("--title", default="")
+    p = sub.add_parser("env", help="check the print-project environment and write its managed files")
+    p.add_argument("--check", action="store_true", help="report only; write nothing")
     p = sub.add_parser("inspect", help="analyse an STL or 3MF")
     p.add_argument("file", type=Path)
     _add_project_args(sub.add_parser("project", help="build an Orca project 3MF"))
@@ -92,6 +95,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         filaments = pipeline.make_filaments(a.colour, "PLA")
         return build_viewer(parts, filaments, a.out, a.title, a.credit, a.build, a.triangles), \
             "vertex-clustering simplification for display only"
+    if a.command == "env":
+        return run_env(write=not a.check), None
     if a.command == "inspect":
         return inspect_file(a.file), "trimesh mesh analysis"
     if a.command == "project":

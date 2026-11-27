@@ -28,9 +28,9 @@ Always quote paths: project folders often contain spaces or Hebrew. Every comman
 
 ## Step 1: find the project
 
-Projects live under the **projects folder**: `PROJECTS_DIR` (env var or a line in `~/.config/3d-print/printer.env`), default `~/Documents/3d-print-projects`.
+Projects live under the **projects folder**: `PROJECTS_DIR` (env var or a line in `~/.config/3d-print/printer.env`), default `~/Documents/3d-print-projects`. If that folder has no `CLAUDE.md` yet, or the user is new, run `print-setup` first.
 
-1. If the user names an existing folder, or the current directory contains `PROJECT.md`, use it.
+1. If the user names an existing folder, or the current directory contains `SPEC.md` or `PROJECT.md`, use it.
 2. Otherwise look for `PROJECT.md` in the projects folder (subfolders included, e.g. `greek-mythology/medusa-coin`) and offer the matches (most recently modified first, "(recommended)" on the top one).
 3. If this is a new idea, propose a folder name from the idea (short, no special characters beyond spaces; group folders like `greek-mythology/` are fine), or use the one the user gave, and run with that **relative** name so it lands under the projects folder:
 
@@ -39,16 +39,27 @@ Projects live under the **projects folder**: `PROJECTS_DIR` (env var or a line i
    ```
 
    The JSON `outputs.dir` is the full path; use it from then on. An absolute path is used as-is.
-   This creates `PROJECT.md`, `log.md`, `source/`, `preview/` and `print/`, and never overwrites existing files. Write the user's idea, in their words, into the **Brief** section, and who is using the project into **People**.
+   This creates `SPEC.md`, `PROJECT.md`, `log.md`, a project `CLAUDE.md`, and `source/`, `preview/`, `print/` and `_private/`, and never overwrites existing files. Continue with Step 1b.
+
+## Step 1b: the spec (spec-driven)
+
+`SPEC.md` is the source of truth for **what** we want and why, so the project can be resumed or reprinted from its files alone, without an old chat session.
+
+1. Talk the idea through, asking only what changes the outcome (purpose, size, colours, material, strength or function, deadline). Pre-fill from what the user already said.
+2. Write it into `SPEC.md`: **Goal** (their words), **People** (roles only), **Requirements**, **Constraints**, **Model** (source with licence, author and URL, or "design from scratch"), **Acceptance** (how we'll know it came out right), **Open questions**.
+3. Show the user a short plain-words summary of the spec and confirm. Put a one-line summary in `PROJECT.md` **Brief**.
+4. From then on, every decision (size, colour, material, layer height, a redesign) goes into **Decisions** in `SPEC.md` in the same turn, as `date: decision (reason)`.
+
+For an older project without `SPEC.md`, run `3dp init` on it (it adds the file) and fill it from `PROJECT.md` and `log.md`.
 
 ## Step 2: read the state
 
-Read `PROJECT.md` (sections: People, Brief, Decisions, Source model, Parameters, Status, Next step) and skim the folder:
+Read `SPEC.md` first (what we want), then `PROJECT.md` (sections: People, Brief, Source model, Parameters, Status, Next step) and the end of `log.md`, and skim the folder:
 
 | Evidence | Stage it suggests |
 | --- | --- |
-| Brief still the placeholder text | brief |
-| Brief filled, nothing in `source/` | find a model, or design one |
+| `SPEC.md` Goal still the placeholder text | spec (Step 1b) |
+| Spec filled, nothing in `source/` | find a model, or design one |
 | STL/3MF in `source/`, no `print/build.json` | view / check, then prep-print |
 | `print/build.json` and `<stem>.gcode.3mf` exist | prep-print (upload and start) |
 | Status says printing | print-watch |
@@ -74,4 +85,4 @@ Example (Hebrew user):
 - When the user accepts, continue with the matching stage skill: `prep-print` for slicing, uploading and starting; `print-watch` for a running print or a printer error. For stages without a skill yet (brief, find a model, design, optimize, feedback), guide the user directly in the same spirit: ask only the questions that change the outcome.
 - Material: PLA by default, but confirm it. If the brief points to another material (heat → PETG/ASA, flexible → TPU), say so and explain why; that material needs a template first (`3dp setup --from <file> --material <name>`), see `prep-print`.
 - Third-party models: record licence, author and source URL in **Source model** and show them to the user.
-- Update **Status** and **Next step** in `PROJECT.md` whenever a stage finishes or a decision is made; add decisions with their reason under **Decisions**. Keep entries short.
+- Update **Status** and **Next step** in `PROJECT.md` whenever a stage finishes; add every decision with its reason to **Decisions** in `SPEC.md`. Keep entries short.

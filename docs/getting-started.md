@@ -31,6 +31,10 @@ Do this once, about 10 minutes. Install the plugin first (see the [README](../RE
 
 ## 3. Check it works
 
+Say **"set up 3D printing"**. Claude checks the printer config, OrcaSlicer, the template and your profile, writes the projects folder's `CLAUDE.md`, and tells you what's missing. Run it again after every plugin update.
+
+Or check by hand:
+
 1. Type `/mcp`: `ad5x` should say **connected**.
 2. Ask **"What's the printer status?"** You should get the printer state and the four filament slots.
 

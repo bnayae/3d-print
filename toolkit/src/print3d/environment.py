@@ -1,0 +1,112 @@
+"""The print-project environment: check it, and write the projects folder's managed files.
+
+`3dp env --check` only reports; `3dp env` also creates the projects folder, its .gitignore
+(_private/ areas) and the managed block in its CLAUDE.md. Never reads or prints secret values.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from print3d.config import _read_env_file, home, projects_dir
+from print3d.errors import Print3dError
+from print3d.managed import BEGIN, END, has_current_block, upsert_block  # noqa: F401  (re-exported)
+from print3d.projectdir import PRIVATE_DIR, ensure_private_ignored
+from print3d.slicing import orca
+
+PRINTER_KEYS = ("AD5X_HOST", "AD5X_SERIAL", "AD5X_CHECK_CODE")
+
+PROJECTS_CLAUDE_MD = f"""\
+# 3D print projects
+
+Each sub-folder (grouping folders allowed, e.g. `harry-potter/sorting-hat`) is one print project, run with the **3d-print** plugin.
+
+## Language and people
+- Follow the local profile `~/.config/3d-print/user.md`: preferred language, formatting (right-to-left languages: start every line with a word in that language), household roles.
+- For each project find out who is using it and record the role under **People**. Names and other personal details go only in the project's `{PRIVATE_DIR}/`, which git ignores.
+
+## Spec-driven projects
+- `SPEC.md` is the source of truth for **what** we want and why. When the user describes or changes what they want, update it in the same turn (Goal, Requirements, Decisions …) and confirm the change in plain words.
+- `PROJECT.md` is the **state** (status, files, next step); `log.md` is the dated history.
+- To resume or reprint, start from `SPEC.md`, then `PROJECT.md`. Never depend on an old chat session.
+
+## How to work
+- Use the plugin's skills: `print-project` (start or resume), `prep-print` (view, size, slice, upload, start), `print-watch` (running print, errors), `print-setup` (this environment).
+- The user does no technical steps: Claude slices, packages and configures. Show the result (3D viewer, time, filament) before printing.
+- Physical printer actions: recommend and explain, get one clear OK, act, verify, report. High-impact actions (upload, start, cancel, clear plate, heat, level) each get their own explicit OK.
+- Before every print: a filament test of each slot used, and continue only after the user saw the filament come out.
+- Every print gets the 3D viewer (scale freely, fit to bed) before slicing and again with the exact estimate.
+- Third-party models: record licence, author and URL in `SPEC.md` (Model). Personal use only; never into a public repo.
+"""
+
+
+@dataclass
+class Check:
+    name: str
+    ok: bool
+    detail: str
+    fix: str = ""
+
+
+def _orca_check() -> Check:
+    try:
+        path = orca.find_orca()
+        return Check("OrcaSlicer", True, str(path))
+    except Print3dError as e:
+        return Check("OrcaSlicer", False, str(e), e.hint or orca.INSTALL_HINT)
+
+
+def _printer_check(cfg_home: Path) -> Check:
+    path = cfg_home / "printer.env"
+    if not path.is_file():
+        return Check("printer config", False, f"{path} is missing",
+                     f"Create {path} with {', '.join(PRINTER_KEYS)} (see docs/getting-started.md).")
+    values = _read_env_file(path)
+    missing = [k for k in PRINTER_KEYS if not values.get(k)]
+    if missing:
+        return Check("printer config", False, f"missing keys: {', '.join(missing)}",
+                     f"Add {', '.join(missing)} to {path}.")
+    return Check("printer config", True, f"{path} has {', '.join(PRINTER_KEYS)}")
+
+
+def _templates_check(cfg_home: Path) -> Check:
+    tdir = cfg_home / "templates"
+    found = sorted(p.parent.name for p in tdir.glob("*/template.gcode.3mf")) if tdir.is_dir() else []
+    if not found:
+        return Check("slicing templates", False, "no template installed",
+                     "Find an OrcaSlicer export on this computer (mdfind -name .gcode.3mf) and run "
+                     "3dp setup --from <file> --material PLA.")
+    return Check("slicing templates", True, "materials: " + ", ".join(found))
+
+
+def run_env(write: bool) -> dict:
+    cfg_home, root = home(), projects_dir()
+    written: list[str] = []
+    if write:
+        root.mkdir(parents=True, exist_ok=True)
+        ignore = root / ".gitignore"
+        before = ignore.read_text(encoding="utf-8") if ignore.exists() else None
+        ensure_private_ignored(root)
+        if ignore.read_text(encoding="utf-8") != before:
+            written.append(str(ignore))
+        claude = root / "CLAUDE.md"
+        if not has_current_block(claude, PROJECTS_CLAUDE_MD):
+            upsert_block(claude, PROJECTS_CLAUDE_MD)
+            written.append(str(claude))
+
+    ignore_ok = (root / ".gitignore").is_file() and f"{PRIVATE_DIR}/" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+    profile = cfg_home / "user.md"
+    checks = [
+        Check("projects folder", root.is_dir(), str(root), "" if root.is_dir() else "Run 3dp env to create it."),
+        Check("private areas ignored", ignore_ok, f"{root / '.gitignore'}", "" if ignore_ok else "Run 3dp env."),
+        Check("projects CLAUDE.md", has_current_block(root / "CLAUDE.md", PROJECTS_CLAUDE_MD),
+              str(root / "CLAUDE.md"), "" if has_current_block(root / "CLAUDE.md", PROJECTS_CLAUDE_MD) else "Run 3dp env to write or update it."),
+        _printer_check(cfg_home),
+        _orca_check(),
+        _templates_check(cfg_home),
+        Check("user profile", profile.is_file(), str(profile),
+              "" if profile.is_file() else "Ask the user's preferred language and household roles, then write it."),
+    ]
+    return {"checks": [asdict(c) for c in checks], "written": written,
+            "ready": all(c.ok for c in checks)}

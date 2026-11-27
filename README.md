@@ -14,11 +14,12 @@ You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claud
    /plugin marketplace add /path/to/3d-print
    /plugin install 3d-print@3d-print
    ```
-3. **Connect your printer and make your first template:** follow [Getting started](docs/getting-started.md) (about 10 minutes, once).
+3. **Set up:** say `set up 3D printing`. Claude checks everything, prepares your projects folder and asks only for what it can't find (the printer's address and codes, your language). Details in [Getting started](docs/getting-started.md).
 4. **Say it:** `start a print project`.
 
 ## What you can say
 
+- "Set up 3D printing" / "is everything ready to print?"
 - "Start a print project" / "continue my print project"
 - "Slice this model and print it" (with an STL in your project folder)
 - "What's the printer status?"
@@ -35,4 +36,4 @@ Claude replies in your language (Hebrew works too) and asks before anything phys
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Models you download from other sites keep their own licences and authors; the plugin records them in each project's `PROJECT.md`, and never ships them. "FlashForge" and "AD5X" are used only to say what the plugin works with.
+MIT, see [LICENSE](LICENSE). Models you download from other sites keep their own licences and authors; the plugin records them in each project's `SPEC.md`, and never ships them. "FlashForge" and "AD5X" are used only to say what the plugin works with.

@@ -2,7 +2,7 @@
 
 From an idea to a print. Claude does the clicking; you do the hands-on parts and say OK.
 
-1. **Start.** Say "start a print project". Claude makes a folder in `~/Documents/3d-print-projects/` (sub-folders like `greek-mythology/medusa-coin` are fine) with `PROJECT.md` (your brief, decisions, model source, status) and asks what you want to print.
+1. **Start.** Say "start a print project". Claude makes a folder in `~/Documents/3d-print-projects/` (sub-folders like `greek-mythology/medusa-coin` are fine) and asks what you want to print. What you agree on goes into the project's `SPEC.md`, so you can come back to it, or print it again, any time without the old chat. `PROJECT.md` shows where the project stands.
 2. **Get a model.** Put an STL in the project's `source/` folder. If you download one, Claude notes its licence and author in `PROJECT.md`. Claude checks that it fits the bed.
 3. **Colours and slots.** Claude reads the four printer slots and proposes which part uses which slot. You confirm, or load a spool where it says.
 4. **View and size.** Claude opens a private 3D viewer of the model on the AD5X bed. Turn it, scale it freely (or X, Y and Z separately), or press **Fit to bed**, then press **Use this size**.
