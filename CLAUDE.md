@@ -62,6 +62,8 @@ The user's machine runs the review with the plugin's `upstream-review` skill. A 
 
 ## Working rules
 
+- **Never cite bare IDs.** When referring to a spec requirement, finding, task, preference or rule, always give its title with the ID: "R6: spec-driven print projects", "F5: estimates miss the warm-up", never "R6" or "F5" alone. The user doesn't remember what the IDs mean and shouldn't have to look them up.
+
 - **Language:** work on this repo (code, specs, plans, reviews, commits) in English. Print projects and every UI (panes, viewer pages) follow the user's local profile `~/.config/3d-print/user.md`; for this user that's Hebrew, right-aligned. Never write personal or household details (names, children, hobbies) into the repo; it's public.
 - **Keep this machine's install current:** the plugin is installed at user scope from this repo's local marketplace. After every feature commit, run `scripts/update-local-install.sh`, which bumps the patch version if needed and updates the install.
 
