@@ -132,7 +132,10 @@ function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
     <Box key="slots" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" padding={1}>
       <Box key="slots-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
         <Button key="toggle-slots" plain label={`${folded ? '◂' : '▾'} חריצי פילמנט`} onPress={() => act.toggleSection('slots')} />
-        {folded && Svg ? <Svg key="slot-dots" source={dotsSvg(slots, use)} alt={`צבעי ההדפסה: ${alt}`} width={64} height={18} /> : null}
+        {folded && Svg ? (() => {
+          const d = dotsSvg(slots, use)
+          return <Svg key="slot-dots" source={d.source} alt={`צבעי ההדפסה: ${alt}`} width={d.width} height={d.height} />
+        })() : null}
       </Box>
       {folded ? null
         : Svg ? <Svg key="spools" source={spoolsSvg(slots, use, m.status?.active_slot)} alt={alt} width={300} height={92} />

@@ -184,12 +184,24 @@ export function spoolsSvg(slots: readonly Slot[], use: Map<number, number>, acti
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 92" width="${W}" height="92" font-family="Heebo,Arial,sans-serif">${cells.join('')}</svg>`
 }
 
-/** The folded header's summary: one dot per slot, the used ones ringed. */
-export function dotsSvg(slots: readonly Slot[], use: Map<number, number>): string {
-  const dots = slots.map((s, i) => {
-    const cx = 64 - 16 * i - 8
-    const ring = use.has(s.slot) ? `<circle cx="${cx}" cy="9" r="7.5" fill="none" stroke="#1E88E5" stroke-width="2"/>` : ''
-    return `${ring}<circle cx="${cx}" cy="9" r="5" fill="${s.has_filament ? colourOf(s) : 'none'}" stroke="#8a8a8a" stroke-width="1"/>`
-  })
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 18" width="64" height="18">${dots.join('')}</svg>`
+/** The folded header's summary, slot 1 on the right: a dot per slot, the used ones ringed and followed by
+ *  the grams this print needs from them. Returns the drawing and its size. */
+export function dotsSvg(slots: readonly Slot[], use: Map<number, number>): { source: string; width: number; height: number } {
+  const H = 22, dotCell = 22, gramsCell = 48
+  const cells = slots.map(s => ({ s, used: use.has(s.slot), width: use.has(s.slot) ? dotCell + gramsCell : dotCell }))
+  const W = Math.max(cells.reduce((sum, c) => sum + c.width, 0), dotCell)
+  let right = W // cells run from the right edge
+  const body = cells.map(({ s, used, width }) => {
+    const cx = right - dotCell / 2
+    const ring = used ? `<circle cx="${cx}" cy="${H / 2}" r="10" fill="none" stroke="#1E88E5" stroke-width="2"/>` : ''
+    const dot = `<circle cx="${cx}" cy="${H / 2}" r="7" fill="${s.has_filament ? colourOf(s) : 'none'}" stroke="#8a8a8a" stroke-width="1"`
+      + `${s.has_filament ? '' : ' stroke-dasharray="3 2"'}/>`
+    const grams = used
+      ? `<text x="${right - width + 2}" y="${H / 2 + 4}" font-size="12" fill="#7a7a7a">${Math.round((use.get(s.slot) ?? 0) * 10) / 10} ג׳</text>`
+      : ''
+    right -= width
+    return ring + dot + grams
+  }).join('')
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Heebo,Arial,sans-serif">${body}</svg>`
+  return { source, width: W, height: H }
 }

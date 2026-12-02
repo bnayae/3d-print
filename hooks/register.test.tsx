@@ -439,3 +439,14 @@ test('cards hold their content on the right, and header rows run right to left',
     expect((await ui.find({ type: 'Box', key }))?.props.flexDirection, key).toBe('row-reverse')
   await ui.unmount()
 })
+
+test('the folded slots header shows the grams of each used filament, with larger dots', async ($, on) => {
+  world(on, { pane: { stage: 'ready', build: BUILD }, build: BUILD_JSON })
+  const ui = await open($)
+  await ui.press({ key: 'toggle-slots' })
+  const dots = String((await svgByAlt(ui, 'צבעי ההדפסה'))?.props.source)
+  expect(dots).toContain('20.5 ג׳')
+  expect(dots).toContain('17.5 ג׳')
+  expect(dots).toContain('r="7"')
+  await ui.unmount()
+})
