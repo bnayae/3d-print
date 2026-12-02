@@ -1,6 +1,6 @@
 {
   "name": "3d-print",
-  "version": "0.2.22",
+  "version": "0.2.23",
   "description": "Guided 3D printing for the FlashForge AD5X: find, design, slice and print from Claude Code",
   "author": {
     "name": "Bnaya Eshet"
