@@ -9,7 +9,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from print3d import pipeline, status
+from print3d import panestate, pipeline, status
 from print3d.config import load_printer_config
 from print3d.config import projects_dir
 from print3d.environment import run_env
@@ -61,6 +61,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", required=True, type=Path)
     _add_project_args(sub.add_parser("build", help="project, slice and package in one go"))
     sub.add_parser("status", help="printer state as JSON (read-only)")
+    p = sub.add_parser("pane", help="the print pane's state file")
+    pane = p.add_subparsers(dest="pane_command", required=True)
+    pane.add_parser("where", help="print the state file's path")
+    pane.add_parser("show", help="print the current state")
+    p = pane.add_parser("set", help="set the project, stage, todo, viewer URL or build")
+    p.add_argument("--project", required=True, type=Path)
+    p.add_argument("--stage", choices=panestate.STAGES)
+    who = p.add_mutually_exclusive_group()
+    who.add_argument("--todo-user", metavar="TEXT", help="what the user needs to do now")
+    who.add_argument("--todo-claude", metavar="TEXT", help="what Claude is doing now")
+    who.add_argument("--todo-none", action="store_true", help="nothing to do")
+    p.add_argument("--todo-reply", metavar="TEXT", help="with --todo-user: the text its button sends")
+    p.add_argument("--viewer-url")
+    p.add_argument("--build", type=Path, help="print/build.json, for the ready-to-print card")
     p = sub.add_parser("preview", help="write the 3D viewer page (scale and fit to bed)")
     p.add_argument("--part", action="append", default=[], metavar="STL:NAME:FILAMENT", required=True)
     p.add_argument("--colour", action="append", default=[], metavar="#RRGGBB")
@@ -77,6 +91,23 @@ def _project_inputs(a):
     filaments = pipeline.make_filaments(a.colour, a.material)
     return (parts, filaments, a.material, a.out, pipeline.parse_bed_centre(a.bed_centre),
             a.title, pipeline.parse_overrides(a.overrides))
+
+
+def _pane(a) -> dict:
+    if a.pane_command == "where":
+        return {"path": str(panestate.state_path())}
+    if a.pane_command == "show":
+        return panestate.read_state() or {}
+    if a.todo_reply and not a.todo_user:
+        raise BadInput("--todo-reply needs --todo-user", hint="Only a user todo has a reply button.")
+    todo = None
+    if a.todo_user:
+        todo = {"who": "user", "text": a.todo_user, "reply": a.todo_reply}
+    elif a.todo_claude:
+        todo = {"who": "claude", "text": a.todo_claude, "reply": None}
+    elif a.todo_none:
+        todo = {"who": "none", "text": "", "reply": None}
+    return panestate.set_state(a.project, stage=a.stage, todo=todo, viewer_url=a.viewer_url, build=a.build)
 
 
 def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
@@ -98,6 +129,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         filaments = pipeline.make_filaments(a.colour, "PLA")
         return build_viewer(parts, filaments, a.out, a.title, a.credit, a.build, a.triangles), \
             "vertex-clustering simplification for display only"
+    if a.command == "pane":
+        return _pane(a), None
     if a.command == "status":
         return status.read_status(load_printer_config()), None
     if a.command == "env":

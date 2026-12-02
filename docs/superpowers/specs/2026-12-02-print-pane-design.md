@@ -82,7 +82,7 @@ Rendering: a 2,000–3,000-triangle simplification of the parts, flat-shaded (La
 
 ### 3. Pane state: what stage, and whose turn (toolkit CLI, written by the skills)
 
-`3dp pane set --project <dir> [--stage <stage>] [--todo-user <text> [--todo-reply <text>] | --todo-claude <text> | --todo-none] [--viewer-url <url>] [--build <build.json>]` merges into one small file, `$XDG_STATE_HOME/3d-print/pane.json` (default `~/.local/state/3d-print/pane.json`; my call: it's per-user state, not config and not project data). There is one active project at a time: the last one set. `3dp pane --where` prints the file's path, so the module finds it without guessing. Contents: project folder, title, stage (`idea`, `model`, `size`, `slice`, `ready`, `printing`, `feedback`), todo `{who: user|claude|none, text, reply?}` (`reply`: the text its button sends), viewer URL, build file, `updated_at`.
+`3dp pane set --project <dir> [--stage <stage>] [--todo-user <text> [--todo-reply <text>] | --todo-claude <text> | --todo-none] [--viewer-url <url>] [--build <build.json>]` merges into one small file, `$XDG_STATE_HOME/3d-print/pane.json` (default `~/.local/state/3d-print/pane.json`; my call: it's per-user state, not config and not project data). There is one active project at a time: the last one set. `3dp pane where` prints the file's path, so the module finds it without guessing. Contents: project folder, title, stage (`idea`, `model`, `size`, `slice`, `ready`, `printing`, `feedback`), todo `{who: user|claude|none, text, reply?}` (`reply`: the text its button sends), viewer URL, build file, `updated_at`.
 
 The skills call it whenever the stage or the user's next action changes:
 
@@ -97,7 +97,7 @@ The pane also derives the stage from the printer: a running print shows the prin
 
 ### 4. The hooks module (in the plugin: `hooks/hooks.json`, `hooks/register.tsx`, `types/`)
 
-- **At session start:** register the `/print-pane` command and learn the state file's path (`3dp pane --where`).
+- **At session start:** register the `/print-pane` command and learn the state file's path (`3dp pane where`).
 - **Running the toolkit:** `$.process.run(["uv", "run", "--project", `${$.plugin.root}/toolkit`, "3dp", ...])`, as the MCP server already does.
 - **Polling:** read `pane.json` every 3 s (a file read). Run `3dp status` with `$.process.run` every 10 s while printing or paused, and every 60 s otherwise, only while the pane is shown or a print runs.
 - **Opening:** the pane opens on its own (without focus) when `pane.json` names a new project or stage, once per change. `/print-pane` opens it by hand.
