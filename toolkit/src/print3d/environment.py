@@ -37,6 +37,7 @@ Each sub-folder (grouping folders allowed, e.g. `harry-potter/sorting-hat`) is o
 - Physical printer actions: recommend and explain, get one clear OK, act, verify, report. Starting a print is one OK, given to a short "ready to print" message, for upload, clear plate and start; other high-impact actions (cancel, heat, level) each get their own explicit OK.
 - No filament feed test before a print and no list of pre-print questions: ask only that the plate is empty and clean, plus a reminder only when it applies (glue, spool amount). No reassurance padding.
 - Every print gets the 3D viewer (scale freely, fit to bed) before slicing and again with the exact estimate.
+- Keep the print pane ("הדפסה", beside the chat) current with `3dp pane set` at every stage, as the skills say. Its **הדפס** button sends a chat message from the 3d-print plugin that counts as the start OK at the ready stage; `/print-pane` opens it.
 - Third-party models: record licence, author and URL in `SPEC.md` (Model). Personal use only; never into a public repo.
 """
 
