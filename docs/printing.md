@@ -16,7 +16,7 @@ A pane titled **הדפסה** opens beside the chat when a project starts, and po
 
 - **What you need to do now.** If it's a reply, there's a button for it.
 - **The stages:** idea, model, size, slicing, ready to print, printing, feedback.
-- **The model:** a sharp picture that turns slowly by itself. Buttons show it from the front, at an angle, from above and from below. **תלת-ממד מלא** opens the full 3D viewer in your browser, and **פתח ב-OrcaSlicer** opens the sliced project in OrcaSlicer if you want to adjust it yourself. Save there (⌘S) and the pane offers **השתמש בשינויים מ-OrcaSlicer**: Claude slices your saved project, and Print waits until it has.
+- **The model:** a sharp picture on a soft studio backdrop that turns slowly by itself. Point at it and its controls appear over it: the views (front, angle, above, below; the current one is marked), ◀ ▶ to turn it, and the open buttons. **תלת-ממד מלא** opens the full 3D viewer in your browser, and **פתח ב-OrcaSlicer** opens the sliced project in OrcaSlicer if you want to adjust it yourself. Save there (⌘S) and the pane offers **השתמש בשינויים מ-OrcaSlicer**: Claude slices your saved project, and Print waits until it has.
 - **The four filament slots, as spools.** The ones this print uses are lit, with the grams each needs; the rest are dimmed.
 - **Folding:** the model and the slots fold away when a print starts, so progress is on top. Press their headers to open them, and they open again by themselves when the print ends. A folded header still shows the essentials: the print's colours as dots, and the model's size.
 - **During a print:** progress, layer, time left and when it ends.

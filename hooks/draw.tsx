@@ -5,7 +5,7 @@ import type { ElementTable } from 'claude-code'
 
 import type { Build, Collapsed, PaneFile, PrinterStatus, Views } from '../types'
 import {
-  STAGE_LABELS, STAGES, STATE_LABELS, VIEW_CHIPS, dotsSvg, endsAt, formatMinutes, isRunning, percent, sizeLabel,
+  STAGE_LABELS, STAGES, STATE_LABELS, VIEW_CHIPS, chipFor, dotsSvg, endsAt, formatMinutes, isRunning, percent, sizeLabel,
   slotLabel, slotUse, slotsAlt, spoolsSvg, stageOf, todoOf,
 } from './logic'
 
@@ -30,6 +30,7 @@ export type Actions = {
   rotate: (dir: 1 | -1) => void
   setView: (key: string) => void
   openSlicer: () => void
+  open3d: () => void
   useSlicer: () => void
   toggleTurn: () => void
   togglePlate: () => void
@@ -80,40 +81,48 @@ function stages(el: ElementTable, m: ViewModel) {
   )
 }
 
+/** The stage's floating controls: hidden until the pointer is over the picture (the 'model-stage' group). */
+const STAGE = 'model-stage'
+const floating = { position: 'absolute', display: 'none', hover: { scope: STAGE, display: 'flex' } } as const
+
 function model(el: ElementTable, m: ViewModel, act: Actions) {
-  const { Box, Text, Button, Link } = el
+  const { Box, Text, Button } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
   const title = m.views?.title ?? m.pane?.title ?? ''
   const size = sizeLabel(m.views?.size_mm)
   const folded = m.collapsed.model
+  const chip = chipFor(m.viewKey)
   return (
     <Box key="model-box" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" padding={1}>
       <Box key="model-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
         <Button key="toggle-model" plain label={`${folded ? '◂' : '▾'} המודל`} onPress={() => act.toggleSection('model')} />
         {folded && m.svg && Svg ? <Svg key="model-thumb" source={m.svg} alt={`תמונה קטנה של ${title}`} width={24} height={24} /> : null}
-        {folded && size ? <Text dir={RTL} dimColor>{size}</Text> : null}
+        {size ? <Text dir={RTL} dimColor>{size}</Text> : null}
       </Box>
       {folded ? null : (
         <Box key="model-body" flexDirection="column" alignItems="flex-end" gap={1}>
-          {m.svg && Svg
-            ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={280} height={280} />
-            : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
-          {m.svg
-            ? <Box flexDirection="row-reverse" flexWrap="wrap" gap={1}>
+          {m.svg && Svg ? (
+            <Box key="model-stage" position="relative" hover={{ scope: STAGE }}>
+              <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={300} height={300} />
+              <Box key="model-views" {...floating} top={0} right={0} flexDirection="row-reverse" gap={0}>
                 {VIEW_CHIPS.map(([k, label]) => (
-                  <Button key={`view-${k}`} label={label} variant={m.viewKey === k ? 'primary' : 'secondary'}
-                          onPress={() => act.setView(k)} />
+                  <Button key={`view-${k}`} label={k === chip.key ? chip.label : label}
+                          variant={k === chip.key ? 'primary' : 'secondary'} onPress={() => act.setView(k)} />
                 ))}
-                <Button key="rot-right" label="▶" onPress={() => act.rotate(1)} />
-                <Button key="rot-left" label="◀" onPress={() => act.rotate(-1)} />
-                <Button key="turn" label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
               </Box>
-            : null}
-          <Box flexDirection="row-reverse" flexWrap="wrap" gap={2} alignItems="center">
-            {m.pane?.viewer_url ? <Link href={m.pane.viewer_url} label="תלת-ממד מלא" /> : null}
-            {m.build?.project ? <Button key="open-slicer" label="פתח ב-OrcaSlicer" onPress={act.openSlicer} /> : null}
-          </Box>
-          {size ? <Text dir={RTL} dimColor>{size}</Text> : null}
+              <Box key="model-arrows" {...floating} bottom={0} right={0} flexDirection="row-reverse" gap={1}>
+                <Button key="rot-right" label="▶" variant="secondary" onPress={() => act.rotate(1)} />
+                <Button key="rot-left" label="◀" variant="secondary" onPress={() => act.rotate(-1)} />
+              </Box>
+              <Box key="model-open" {...floating} bottom={0} left={0} flexDirection="row-reverse" gap={1}>
+                {m.pane?.viewer_url ? <Button key="open-3d" label="⤢ תלת-ממד" variant="secondary" onPress={act.open3d} /> : null}
+                {m.build?.project ? <Button key="open-slicer" label="↗ OrcaSlicer" variant="secondary" onPress={act.openSlicer} /> : null}
+              </Box>
+              <Box key="model-turn" position="absolute" top={0} left={0}>
+                <Button key="turn" plain label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
+              </Box>
+            </Box>
+          ) : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
         </Box>
       )}
     </Box>

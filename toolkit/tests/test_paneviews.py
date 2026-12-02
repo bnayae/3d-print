@@ -101,3 +101,10 @@ def test_build_viewer_writes_pane_views(tmp_path, capsys):
     assert code == 0, env.get("error")
     assert (tmp_path / "preview" / "pane" / "views.json").is_file()
     assert env["outputs"]["pane_views"]["views"] == 10
+
+
+def test_studio_backdrop(tmp_path):
+    render_views([_part(_box())], tmp_path, "b", [40, 30, 20])
+    svg = (tmp_path / "view-045.svg").read_text(encoding="utf-8")
+    assert "radialGradient" in svg and "<ellipse" in svg
+    assert svg.index("<ellipse") < svg.index("<image"), "the floor shadow sits under the model"

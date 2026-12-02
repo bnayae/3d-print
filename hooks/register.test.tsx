@@ -136,12 +136,16 @@ test('no project', async ($, on) => {
   await ui.unmount()
 })
 
-test('full 3D link', async ($, on) => {
-  world(on, { pane: { viewer_url: 'https://claude.ai/artifact/abc' } })
+test('full 3D opens the viewer in the browser, styled like the OrcaSlicer button', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
+                        views: true, build: BUILD_JSON })
   const ui = await open($)
-  const link = await ui.find({ type: 'Link' })
-  expect(link?.props.href).toBe('https://claude.ai/artifact/abc')
-  expect(link?.text).toBe('תלת-ממד מלא')
+  const full = await ui.find({ type: 'Button', key: 'open-3d' })
+  const orca = await ui.find({ type: 'Button', key: 'open-slicer' })
+  expect(full?.text).toContain('תלת-ממד')
+  expect(full?.props.variant).toBe(orca?.props.variant)
+  await ui.press({ key: 'open-3d' })
+  expect(w.runs).toContainEqual(['open', 'https://claude.ai/artifact/abc'])
   await ui.unmount()
 })
 
@@ -150,9 +154,9 @@ test('rotate turns the model and stops auto-turn', async ($, on) => {
   const ui = await open($)
   // An Svg keeps no key, so find the model picture by its alt text.
   const picture = async () => (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
-  expect(String((await picture())?.props.source)).toContain('<title>000</title>')
+  expect(String((await picture())?.props.source)).toContain('<title>045</title>')
   await ui.press({ key: 'rot-left' })
-  expect(String((await picture())?.props.source)).toContain('<title>315</title>')
+  expect(String((await picture())?.props.source)).toContain('<title>000</title>')
   expect(await ui.find({ type: 'Button', key: 'turn' })).toBeDefined()
   expect((await ui.find({ type: 'Button', key: 'turn' }))?.text).toContain('סובב')
   await ui.unmount()
@@ -448,5 +452,46 @@ test('the folded slots header shows the grams of each used filament, with larger
   expect(dots).toContain('20.5 ג׳')
   expect(dots).toContain('17.5 ג׳')
   expect(dots).toContain('r="7"')
+  await ui.unmount()
+})
+
+// ---------- design A: studio, controls float over the picture ----------
+
+test('the view controls float over the picture and appear on hover', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
+              views: true, build: BUILD_JSON })
+  const ui = await open($)
+  // find() leaves hover out of props; the drawn tree keeps it beside them.
+  type Node = { props?: Record<string, unknown>; hover?: unknown; children?: unknown[] }
+  const byKey = (n: unknown, key: string): Node | undefined => {
+    if (!n || typeof n !== 'object') return undefined
+    const node = n as Node
+    if (node.props?.key === key) return node
+    for (const c of node.children ?? []) { const hit = byKey(c, key); if (hit) return hit }
+    return undefined
+  }
+  const tree = await ui.drawn()
+  expect(byKey(tree, 'model-stage')?.hover).toEqual({ scope: 'model-stage' })
+  for (const key of ['model-views', 'model-arrows', 'model-open']) {
+    const box = byKey(tree, key)
+    expect(box?.props?.position, key).toBe('absolute')
+    expect(box?.props?.display, key).toBe('none')
+    expect(box?.hover, key).toEqual({ scope: 'model-stage', display: 'flex' })
+  }
+  await ui.unmount()
+})
+
+test('the current view is marked, also when turning with the arrows', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
+  const ui = await open($)
+  const marked = async () => (await ui.findAll({ type: 'Button' }))
+    .filter(b => String(b.key).startsWith('view-') && b.props.variant === 'primary').map(b => `${b.key}:${b.text}`)
+  expect(await marked()).toEqual(['view-045:זווית'])
+  await ui.press({ key: 'rot-left' })
+  expect(await marked()).toEqual(['view-000:חזית'])
+  await ui.press({ key: 'rot-left' })
+  expect(await marked()).toEqual(['view-045:זווית · 315°'])
+  await ui.press({ key: 'view-bottom' })
+  expect(await marked()).toEqual(['view-bottom:למטה'])
   await ui.unmount()
 })

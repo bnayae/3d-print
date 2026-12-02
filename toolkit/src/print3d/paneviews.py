@@ -79,13 +79,23 @@ def _draw(parts, azimuth: float, elevation: float, centre: np.ndarray, scale: fl
     return img.resize((OUT, OUT), Image.Resampling.LANCZOS)
 
 
-def _svg(img: Image.Image) -> str:
-    """The picture as an SVG holding one PNG, as small as the palette allows."""
+# A soft studio backdrop baked into each picture, so it reads the same in light and dark editors.
+_BACKDROP = ('<defs><radialGradient id="g" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#f7f7f5"/>'
+             '<stop offset="1" stop-color="#e1e0dc"/></radialGradient><radialGradient id="s">'
+             '<stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity="0"/>'
+             f'</radialGradient></defs><rect width="{OUT}" height="{OUT}" rx="16" fill="url(#g)"/>')
+_FLOOR = f'<ellipse cx="{OUT / 2:g}" cy="{OUT * 0.8:g}" rx="{OUT * 0.33:g}" ry="{OUT * 0.055:g}" fill="url(#s)"/>'
+
+
+def _svg(img: Image.Image, floor: bool = True) -> str:
+    """The picture as an SVG: the studio backdrop, a floor shadow for side views, and one PNG,
+    as small as the palette allows."""
     for colours in COLOURS:
         buf = io.BytesIO()
         img.quantize(colors=colours, method=Image.Quantize.FASTOCTREE).save(buf, format="PNG", optimize=True)
         data = base64.b64encode(buf.getvalue()).decode("ascii")
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {OUT} {OUT}" width="{OUT}" height="{OUT}">'
+               f'{_BACKDROP}{_FLOOR if floor else ""}'
                f'<image width="{OUT}" height="{OUT}" href="data:image/png;base64,{data}"/></svg>')
         if len(svg) < MAX_SVG_CHARS:
             return svg
@@ -111,7 +121,8 @@ def render_views(parts: list[tuple[str, str, np.ndarray, np.ndarray]], out_dir: 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for key, a, e in views:
-        (out_dir / f"view-{key}.svg").write_text(_svg(_draw(simple, a, e, centre, scale)), encoding="utf-8")
+        picture = _svg(_draw(simple, a, e, centre, scale), floor=abs(e) < 90)
+        (out_dir / f"view-{key}.svg").write_text(picture, encoding="utf-8")
     index = {"title": title, "size_mm": size_mm,
              "parts": [{"name": name, "colour": colour.upper()} for name, colour, _, _ in parts],
              "views": {key: f"view-{key}.svg" for key, _, _ in views}}

@@ -145,6 +145,10 @@ Chosen from the options page (https://claude.ai/artifact/GRYnf17ebm85LNor5JDgwJ)
 
 The user's changes in OrcaSlicer win. The build details are also kept beside the project (`<name>.print3d.json`), because OrcaSlicer drops unknown files when it saves. `3dp build` refuses to overwrite a project saved after its build.json (`--discard-slicer-changes` overrides). `3dp reslice <project>` slices the project as saved, packages it, and rewrites build.json keeping the mapping. The pane compares the two modification times every tick; when the project is newer it shows **השתמש בשינויים מ-OrcaSlicer** (a `use-slicer-changes` message to Claude) and Print is blocked until the reslice.
 
+## Preview design A, "studio" (chosen 2026-12-02)
+
+From the preview options page (https://claude.ai/artifact/AFGAWFmCY5qeC4v6mKrey2). The picture fills the card on a studio backdrop baked into the SVG (radial gradient, floor shadow on side views). Its controls float over it (`position: absolute`, `display: none`) and appear while the pointer is on the picture: hover group `model-stage` (the stage Box and each floating Box share the scope). Views pill at the top right; ◀ ▶ at the bottom right; **⤢ תלת-ממד** and **↗ OrcaSlicer** as two identical secondary buttons at the bottom left (the full viewer opens with `open <url>`, no longer a Link). The current view always has the primary style, also after turning with the arrows: any turn but the front marks "זווית", with its degrees when not 45°. The pane opens on the angle view.
+
 ## Hebrew first (user, 2026-12-02)
 
 Everything sits on the right by default. Column boxes holding pictures, buttons or selects use `alignItems="flex-end"`; rows use `flexDirection="row-reverse"` (a header's title on the right, its summary on the left); SVG drawings (spools, dots) put slot 1 on the right. Text takes `dir="rtl"`. The test "cards hold their content on the right" guards the main boxes.

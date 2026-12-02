@@ -135,7 +135,7 @@ export function printBlocker(plateClear: boolean, mapping: readonly number[], sl
 
 /** The view buttons under the model picture, in the order drawn. */
 export const VIEW_CHIPS: readonly (readonly [string, string])[] = [
-  ['000', 'מלפנים'], ['045', 'בזווית'], ['top', 'מלמעלה'], ['bottom', 'מלמטה'],
+  ['000', 'חזית'], ['045', 'זווית'], ['top', 'למעלה'], ['bottom', 'למטה'],
 ]
 
 /** "138 × 66 × 24 מ״מ" from the model's size. */
@@ -204,4 +204,14 @@ export function dotsSvg(slots: readonly Slot[], use: Map<number, number>): { sou
   }).join('')
   const source = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Heebo,Arial,sans-serif">${body}</svg>`
   return { source, width: W, height: H }
+}
+
+/** Which view button shows the current view, and its label: any turn around the model other than the
+ *  front marks "זווית", with the degrees when it is not the 45° default. */
+export function chipFor(viewKey: string): { key: string; label: string } {
+  if (viewKey === 'top' || viewKey === 'bottom' || viewKey === '000') {
+    const chip = VIEW_CHIPS.find(([k]) => k === viewKey)!
+    return { key: chip[0], label: chip[1] }
+  }
+  return { key: '045', label: viewKey === '045' ? 'זווית' : `זווית · ${Number(viewKey)}°` }
 }

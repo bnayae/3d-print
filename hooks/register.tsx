@@ -25,7 +25,7 @@ const STATUS_IDLE_MS = 60_000
 
 const EMPTY: Snapshot = { pane: null, status: null, statusAt: 0, views: null, build: null, slicerChanged: false }
 const snap = atom({ plugin: '3d-print', key: 'snap' } as const, EMPTY)
-const viewKey = atom({ plugin: '3d-print', key: 'viewKey' } as const, '000')
+const viewKey = atom({ plugin: '3d-print', key: 'viewKey' } as const, '045')
 const autoTurn = atom({ plugin: '3d-print', key: 'autoTurn' } as const, true)
 const plateClear = atom({ plugin: '3d-print', key: 'plateClear' } as const, false)
 const mapping = atom({ plugin: '3d-print', key: 'mapping' } as const, [] as number[])
@@ -84,7 +84,7 @@ async function loadPane($: $T): Promise<boolean> {
   const build = await readJson<Build>($, pane?.build)
   await update($, snap, s => ({ ...s, pane, views, build }))
   if (build?.mapping?.length) await update($, mapping, () => build.mapping!.map(m => m.slot))
-  if (pane?.project !== prev?.project) await update($, viewKey, () => '000')
+  if (pane?.project !== prev?.project) await update($, viewKey, () => '045') // the angle is the hero shot
   if (!pane) return false
   const usersTurn = pane.todo?.who === 'user'
     && (prev?.todo?.who !== 'user' || prev?.todo?.text !== pane.todo.text)
@@ -163,6 +163,16 @@ function actions($: $T): Actions {
       void update($, viewKey, () => key)
     },
     openSlicer: () => void openSlicer($),
+    open3d: () => void (async () => {
+      const url = (await read($, snap)).pane?.viewer_url
+      if (!url?.startsWith('https://')) return
+      try {
+        const r = await $.process.run(['open', url], { timeoutMs: 15_000 })
+        if (r.exitCode !== 0) $.ui.toast('לא הצלחתי לפתוח את הצופה')
+      } catch {
+        $.ui.toast('לא הצלחתי לפתוח את הצופה')
+      }
+    })(),
     useSlicer: () => void (async () => {
       const s = await read($, snap)
       if (s.pane) await $.prompt.submit({ text: useSlicerMessage(s.pane.project) })
