@@ -10,13 +10,27 @@ From an idea to a print. Claude does the clicking; you do the hands-on parts and
 6. **Ready to print.** One short message: what will print, a camera picture of the plate, and one question: is the plate empty and clean? A reminder appears only when it applies (glue for a small base, check a spool for a big print). Reply **print**.
 7. **Printing.** Claude uploads the file, checks the colours match the slots, marks the plate cleared if needed, and starts. Ask "how is the print going?" any time for progress and a camera picture. When it finishes, take the print off, and Claude marks the plate clear.
 
+## The print pane
+
+A pane titled **הדפסה** opens beside the chat when a project starts. It shows:
+
+- **What you need to do now.** If it's a reply, there's a button for it.
+- **The stages:** idea, model, size, slicing, ready to print, printing, feedback.
+- **The model:** a picture that turns slowly by itself, with rotate buttons, and **תלת-ממד מלא** for the full 3D viewer in your browser.
+- **The four filament slots, as colours.**
+- **During a print:** progress, layer, time left and when it ends.
+
+When a print is ready, choose the filament for each colour, tick **the plate is empty and clean**, and press **הדפס**. The pane sends your choice to Claude, which uploads, checks and starts the print and reports in the chat. The pane never sends commands to the printer itself. If it's closed, type `/print-pane`.
+
+While a print runs, a short status line above the prompt shows progress, and a notice appears when the print starts, pauses, finishes or hits an error.
+
 ## What each OK means
 
 | Kind | Examples | What Claude does |
 | --- | --- | --- |
 | Read only | status, camera, slots | Just does it, no question |
 | Routine | load filament, set a slot's colour, light | One line, one OK, can be batched |
-| Start a print | upload, clear plate, start | One "ready to print" message, one OK for all three |
+| Start a print | upload, clear plate, start | One "ready to print" message, one OK for all three: reply "print" or press **הדפס** in the pane |
 | Big | pause, cancel, heat, level | A summary first, then your explicit OK |
 
 ## What is yours to do

@@ -40,6 +40,8 @@ After a print **finishes or is cancelled**, the printer will not start another j
 2. Take a `camera_snapshot`, show it, and ask the user to confirm the plate is physically empty.
 3. Call `clear_plate` (high-impact) and verify with `printer_status` that the state is ready.
 
+When the print **finishes**, set the pane so the user sees what to do: `3dp pane set --project "<project>" --stage feedback --todo-user "הורד את ההדפסה מהמשטח" --todo-reply "הורדתי את ההדפסה מהמשטח"` (run through `uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit"`). The reply button sends that text, which starts the plate steps above.
+
 Then check the result against **Acceptance** in `SPEC.md` with the user, and record the outcome: a short entry in the project's `log.md` (what went well, what failed, per part), the **Status** in `PROJECT.md`, and any decision for next time (for example "print the tip slower") in `SPEC.md` **Decisions**.
 
 ## When something goes wrong
@@ -56,6 +58,8 @@ Match the symptom and follow the playbook in **`references/recovery.md`**:
 | Wants to stop overnight and continue tomorrow | Pause overnight and resume |
 | File missing from `list_files` | Older file dropped from the list |
 | Everything printed in one colour | Missing slot mapping |
+
+A message with a `print-pane: {"action":"fix","error":"<code>"}` line comes from the print pane's "תקן את זה" button: run the matching playbook as if the user had asked. While a playbook needs the user's hands, set the pane todo to that step (`3dp pane set --project "<project>" --todo-user "<the step>"`), so it shows beside the chat.
 
 Before a playbook's physical steps, still follow the physical-action pattern. If no playbook matches, report the exact error text, take a `camera_snapshot`, pause if the print is at risk (with OK), and explain what is known and what is not; do not guess at raw G-code.
 

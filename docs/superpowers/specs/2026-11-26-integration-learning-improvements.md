@@ -27,6 +27,8 @@ The first real prints worked, but the user wants:
 
 ## R1. Print workspace inside the editor (mod)
 
+**Status: built 2026-12-02**, with changes. See `2026-12-02-print-pane-design.md`, which supersedes the details below.
+
 Shipped **inside the `3d-print` plugin** as a hooks module, so installing the plugin installs it. Must work in VS Code; Claude Desktop and the terminal get the same content with their richer elements where available.
 
 **R1.1 Print pane** (`$.ui.open`, beside the chat; title "הדפסה"):

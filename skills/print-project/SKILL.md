@@ -67,6 +67,14 @@ Read `SPEC.md` first (what we want), then `PROJECT.md` (sections: People, Brief,
 
 When the stage looks like printing, a read-only `printer_status` call (ad5x MCP tool) can confirm it; read-only calls need no permission.
 
+Then point the print pane at this project, with the stage you found (`idea`, `model`, `size`, `slice`, `ready`, `printing` or `feedback`):
+
+```bash
+uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp pane set --project "<project>" --stage <stage>
+```
+
+The "הדפסה" pane beside the chat opens by itself and shows the stage, what the user needs to do, the model and the printer. `/print-pane` opens it by hand.
+
 ## Step 3: report and propose
 
 Reply with:

@@ -5,7 +5,7 @@ prep-print Step 4 sends **one** short message after the build, in the user's lan
 ## Content, in this order
 
 1. **The print, in 2–3 lines:** name, time and the clock time it ends ("about 2 h 10 min, done around 18:40"), grams, colour → slot ("white → slot 1, red → slot 2"), and the start options in plain words ("leveling: off").
-2. **The plate:** the `camera_snapshot` and one question: "Is the plate empty and clean?" If the picture shows a part or debris, say what you see.
+2. **The plate:** the `camera_snapshot` (only when the printer has a camera; this AD5X has none) and one question: "Is the plate empty and clean?" If the picture shows a part or debris, say what you see.
 3. **Reminders, only when they apply** (zero is normal):
    - **Glue:** when the part touches the plate with a small area (footprint under about 20 × 20 mm), is tall and narrow (height over 3× the smallest base side), or an earlier print of this project came loose (`log.md`). "Add a thin layer of glue stick where the part sits."
    - **Spool amount:** when one filament needs more than 100 g (`used_g` in `build.json`), or that slot ran out before (`log.md`). "Slot 2 (red) needs about 140 g; check the spool isn't nearly empty." The printer cannot see how much is left on a spool.
