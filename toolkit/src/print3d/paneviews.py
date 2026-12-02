@@ -1,15 +1,19 @@
-"""Shaded SVG pictures of a print for the print pane (8 around + top).
+"""Shaded pictures of a print for the print pane: 8 around, from above and from below.
 
-The pane in VS Code can draw an SVG but no WebGL, so the model is pre-rendered here: a
-simplified mesh, flat-shaded, painter's-sorted, one shared scale so turning never zooms.
+The pane in VS Code draws an SVG as an image but runs no WebGL, so the model is rendered
+here. Each view is a small PNG (full detail: thin walls keep their faces) wrapped in an SVG,
+flat-shaded and drawn far to near, with one shared scale so turning never zooms.
 """
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 from print3d.slicing.project3mf import BUILD_VOLUME
 from print3d.viewer import simplify
@@ -17,10 +21,12 @@ from print3d.viewer import simplify
 AZIMUTHS = tuple(range(0, 360, 45))
 ELEVATION = 25
 MAX_SVG_CHARS = 120_000
-TRIANGLES = 2500
-SIZE = 800
-LEVELS = 16
+TRIANGLES = 60_000      # shared by all parts; enough that thin walls survive simplification
+OUT = 400               # picture size in pixels
+SUPER = 2               # drawn at twice the size, then reduced, for smooth edges
+COLOURS = (96, 64, 40)  # palette sizes tried until the file fits
 _Z = np.array([0.0, 0.0, 1.0])
+_BED_RGBA = (154, 160, 166, 255)
 
 
 def _camera(azimuth: float, elevation: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -33,91 +39,79 @@ def _camera(azimuth: float, elevation: float) -> tuple[np.ndarray, np.ndarray, n
     return c, right, up / np.linalg.norm(up)
 
 
-def _d(dx: int, dy: int) -> str:
-    """A relative move, short: a minus sign separates numbers without a space."""
-    return f"{dx}{dy}" if dy < 0 else f"{dx} {dy}"
-
-
-def _hex(rgb: np.ndarray) -> str:
-    return "#" + "".join(f"{int(x):02X}" for x in rgb)
-
-
-def _svg(parts, azimuth: float, elevation: float, centre: np.ndarray, scale: float) -> str:
+def _draw(parts, azimuth: float, elevation: float, centre: np.ndarray, scale: float) -> Image.Image:
+    size = OUT * SUPER
     c, right, up = _camera(azimuth, elevation)
-    light = c * np.cos(np.radians(30)) + up * np.sin(np.radians(30))
+    # A key light above and to one side of the viewer, so faces turned different ways read apart.
+    light = 0.5 * c + 0.7 * up - 0.5 * right
     light /= np.linalg.norm(light)
 
     def xy(p: np.ndarray) -> np.ndarray:
         q = p - centre
-        return np.rint(np.stack([SIZE / 2 + scale * q @ right, SIZE / 2 - scale * q @ up], axis=-1)).astype(int)
+        return np.stack([size / 2 + scale * q @ right, size / 2 - scale * q @ up], axis=-1)
 
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
     bed = BUILD_VOLUME / 2
     corners = xy(np.array([[-bed, -bed, 0], [bed, -bed, 0], [bed, bed, 0], [-bed, bed, 0]], dtype=float))
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}" width="{SIZE}" height="{SIZE}">',
-           '<path fill="none" stroke="#9AA0A6" stroke-width="2" d="M'
-           + "L".join(f"{x} {y}" for x, y in corners) + 'Z"/>']
+    draw.polygon([tuple(p) for p in corners], outline=_BED_RGBA, width=2 * SUPER)
 
     tris, depth, fills = [], [], []
     for colour, v, f in parts:
-        p = v[f]  # (n, 3, 3)
+        p = v[f]
         n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
         length = np.linalg.norm(n, axis=1)
-        # Two-sided: simplification can flip a face's winding, and culling would punch holes.
-        # The far-to-near drawing order hides what is behind.
         keep = length > 1e-12
         p, n = p[keep], n[keep] / length[keep, None]
-        shade = 0.35 + 0.65 * np.abs(n @ light)
-        shade = np.round(shade * (LEVELS - 1)) / (LEVELS - 1)
+        # Simplification can flip a face, so each face is turned toward the camera before it is lit
+        # (two-sided, no culling: culling would punch holes; the far-to-near order hides the rest).
+        n = n * np.where(n @ c < 0, -1.0, 1.0)[:, None]
+        shade = 0.3 + 0.7 * np.clip(n @ light, 0, 1)
         base = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
         tris.append(xy(p))
         depth.append(p.mean(axis=1) @ c)
-        fills.extend(_hex(np.rint(base * s)) for s in shade)
+        fills.append(np.rint(base[None, :] * shade[:, None]).astype(int))
     if tris:
-        tris_a, depth_a = np.concatenate(tris), np.concatenate(depth)
-        order = np.argsort(depth_a, kind="stable")  # far first
-        run_fill, run = None, []
-        for i in order:
-            fill = fills[i]
-            if fill != run_fill and run:
-                out.append(f'<path fill="{run_fill}" stroke="{run_fill}" stroke-width="0.6" '
-                           f'stroke-linejoin="round" d="{"".join(run)}"/>')
-                run = []
-            run_fill = fill
-            (x0, y0), (x1, y1), (x2, y2) = tris_a[i]
-            run.append(f"M{x0} {y0}l{_d(x1 - x0, y1 - y0)}l{_d(x2 - x1, y2 - y1)}z")
-        if run:
-            out.append(f'<path fill="{run_fill}" stroke="{run_fill}" stroke-width="0.6" '
-                       f'stroke-linejoin="round" d="{"".join(run)}"/>')
-    out.append("</svg>")
-    return "\n".join(out)
+        all_tris, all_fills = np.concatenate(tris), np.concatenate(fills)
+        for i in np.argsort(np.concatenate(depth), kind="stable"):  # far first
+            r, g, b = (int(x) for x in all_fills[i])
+            draw.polygon([tuple(pt) for pt in all_tris[i]], fill=(r, g, b, 255))
+    return img.resize((OUT, OUT), Image.Resampling.LANCZOS)
+
+
+def _svg(img: Image.Image) -> str:
+    """The picture as an SVG holding one PNG, as small as the palette allows."""
+    for colours in COLOURS:
+        buf = io.BytesIO()
+        img.quantize(colors=colours, method=Image.Quantize.FASTOCTREE).save(buf, format="PNG", optimize=True)
+        data = base64.b64encode(buf.getvalue()).decode("ascii")
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {OUT} {OUT}" width="{OUT}" height="{OUT}">'
+               f'<image width="{OUT}" height="{OUT}" href="data:image/png;base64,{data}"/></svg>')
+        if len(svg) < MAX_SVG_CHARS:
+            return svg
+    return svg
 
 
 def render_views(parts: list[tuple[str, str, np.ndarray, np.ndarray]], out_dir: Path, title: str,
                  size_mm: list[float]) -> dict:
-    """Write view-000.svg … view-315.svg, view-top.svg and views.json; parts are
+    """Write view-000.svg … view-315.svg, view-top.svg, view-bottom.svg and views.json; parts are
     (name, "#RRGGBB", vertices centred on the bed with z >= 0, faces)."""
     allv = np.vstack([v for _, _, v, _ in parts])
     centre = (allv.min(0) + allv.max(0)) / 2
     radius = max(float(np.linalg.norm(allv - centre, axis=1).max()), 1.0)
-    scale = (SIZE * 0.45) / radius
+    scale = (OUT * SUPER * 0.45) / radius
     total = sum(len(f) for *_, f in parts)
-    views = [(f"{a:03d}", a, ELEVATION) for a in AZIMUTHS] + [("top", 0, 90)]
+    views = [(f"{a:03d}", a, ELEVATION) for a in AZIMUTHS] + [("top", 0, 90), ("bottom", 0, -90)]
 
-    budget = TRIANGLES
-    while True:
-        simple = []
-        for _, colour, v, f in parts:
-            sv, sf = simplify(v, f, max(50, int(budget * len(f) / total)))
-            simple.append((colour.upper(), sv, sf))
-        svgs = {key: _svg(simple, a, e, centre, scale) for key, a, e in views}
-        if max(len(s) for s in svgs.values()) < MAX_SVG_CHARS or budget < 200:
-            break
-        budget = int(budget * 0.7)
+    simple = []
+    for _, colour, v, f in parts:
+        sv, sf = simplify(v, f, max(50, int(TRIANGLES * len(f) / total)))
+        simple.append((colour.upper(), sv, sf))
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for key, text in svgs.items():
-        (out_dir / f"view-{key}.svg").write_text(text, encoding="utf-8")
+    for key, a, e in views:
+        (out_dir / f"view-{key}.svg").write_text(_svg(_draw(simple, a, e, centre, scale)), encoding="utf-8")
     index = {"title": title, "size_mm": size_mm,
              "parts": [{"name": name, "colour": colour.upper()} for name, colour, _, _ in parts],
              "views": {key: f"view-{key}.svg" for key, _, _ in views}}
