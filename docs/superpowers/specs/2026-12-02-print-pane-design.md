@@ -103,6 +103,7 @@ The pane also derives the stage from the printer: a running print shows the prin
 - **Opening:** the pane opens on its own (without focus) when `pane.json` names a new project or stage, once per change. It also pops up (without focus) when the todo becomes the user's, and on the printer changes that raise a toast (started, paused, finished, cancelled, error); status is polled whenever a project is active (user request, 2026-12-02). `/print-pane` opens it by hand.
 - **Drawing:** the sections in Goals, Hebrew text with `dir: 'rtl'`. The model view turns by cycling the eight around-views every 2.5 s, and stops once the user presses a rotate button. The Desktop widget placement shows a short glance (todo card and progress).
 - **Band and toasts** as in Goals; a toast only on a state *change*.
+- **Folding** (user request, 2026-12-02): the model and the slots sections each have a header button that folds them. Both fold by themselves when the stage becomes printing and unfold when it ends; the user's toggles in between are kept. The model stops turning while folded.
 - **State** in `$.state` (declared in `types/index.d.ts`); no secrets ever reach it.
 
 ### 5. Talking back to Claude: the Print button

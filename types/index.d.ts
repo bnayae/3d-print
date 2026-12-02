@@ -54,6 +54,9 @@ export type Build = {
   mapping?: { tool: number; slot: number }[]
 }
 
+/** Which pane sections are folded: collapsed by itself when a print starts, opened again when it ends. */
+export type Collapsed = { model: boolean; slots: boolean }
+
 export type Snapshot = {
   pane: PaneFile | null
   status: PrinterStatus | null
@@ -71,6 +74,7 @@ declare module 'claude-code' {
       plateClear: boolean
       mapping: number[]
       sentFor: string | null
+      collapsed: Collapsed
     }
   }
 }

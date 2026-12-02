@@ -12,7 +12,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Build, PaneFile, PrinterStatus, Snapshot, Views } from '../types'
 import { drawPane, drawWidget } from './draw'
 import type { Actions, ViewModel } from './draw'
-import { bandText, fixMessage, isRunning, nextView, printBlocker, printMessage, toastFor } from './logic'
+import { bandText, fixMessage, isRunning, nextView, printBlocker, printMessage, stageOf, toastFor } from './logic'
 
 type $T = EngineInterface
 
@@ -30,6 +30,7 @@ const autoTurn = atom({ plugin: '3d-print', key: 'autoTurn' } as const, true)
 const plateClear = atom({ plugin: '3d-print', key: 'plateClear' } as const, false)
 const mapping = atom({ plugin: '3d-print', key: 'mapping' } as const, [] as number[])
 const sentFor = atom({ plugin: '3d-print', key: 'sentFor' } as const, null as string | null)
+const collapsed = atom({ plugin: '3d-print', key: 'collapsed' } as const, { model: false, slots: false })
 
 // Per load: the state file's path, the SVG cache, and timer bookkeeping.
 let statePath: string | null = null
@@ -38,6 +39,7 @@ const WHERE_RETRY_MS = 60_000
 let paneOpened = false
 let lastStatusAt = 0
 let busy = false
+let lastStage: string | null = null
 const svgCache = new Map<string, string>()
 
 async function toolkit($: $T, args: string[]): Promise<Record<string, unknown> | null> {
@@ -102,6 +104,16 @@ async function loadStatus($: $T): Promise<boolean> {
   return !!message
 }
 
+/** Folds the model and the slots when a print starts and unfolds them when it ends; the user can toggle in between. */
+async function autoCollapse($: $T): Promise<void> {
+  const s = await read($, snap)
+  const stage = stageOf(s.pane, s.status)
+  if (stage === lastStage) return
+  if (stage === 'printing') await update($, collapsed, () => ({ model: true, slots: true }))
+  else if (lastStage === 'printing') await update($, collapsed, () => ({ model: false, slots: false }))
+  lastStage = stage
+}
+
 async function openPane($: $T): Promise<void> {
   paneOpened = true
   await $.ui.open({ id: PANE, title: TITLE })
@@ -117,6 +129,7 @@ async function tick($: $T): Promise<void> {
     // Poll while a project is active too, so a finished print or an error pops the pane up.
     const watching = paneOpened || !!s.pane || isRunning(s.status)
     if (watching && (await $.clock.now()) - lastStatusAt >= period && (await loadStatus($))) await openPane($)
+    await autoCollapse($)
   } finally {
     busy = false
   }
@@ -154,6 +167,7 @@ function actions($: $T): Actions {
     print: () => void sendPrint($),
     fix: error => void $.prompt.submit({ text: fixMessage(error) }),
     reply: text => void $.prompt.submit({ text }),
+    toggleSection: section => void update($, collapsed, c => ({ ...c, [section]: !c[section] })),
   }
 }
 
@@ -188,6 +202,7 @@ async function model($: $T): Promise<ViewModel> {
     plateClear: await read($, plateClear),
     mapping: await read($, mapping),
     sent: !!s.pane && (await read($, sentFor)) === s.pane.updated_at,
+    collapsed: await read($, collapsed),
     nowMs: now,
   }
 }
@@ -199,7 +214,8 @@ export const register: Register = on => {
     $.clock.every(TURN_MS, () => {
       void (async () => {
         const s = await read($, snap)
-        if (paneOpened && s.views && (await read($, autoTurn))) await update($, viewKey, k => nextView(k, 1))
+        if (paneOpened && s.views && (await read($, autoTurn)) && !(await read($, collapsed)).model)
+          await update($, viewKey, k => nextView(k, 1))
       })()
     })
     return next(e)
@@ -209,6 +225,7 @@ export const register: Register = on => {
     await loadPane($)
     await openPane($)
     await loadStatus($)
+    await autoCollapse($)
     return { text: 'חלונית ההדפסה פתוחה.' }
   })
 

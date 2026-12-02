@@ -303,3 +303,41 @@ test('pops up on a printer error even when the pane was never opened by hand', a
   await w.clock.advance(61_000)
   expect(w.opened.length).toBe(before + 1)
 })
+
+// ---------- collapsible model and slots ----------
+
+const modelPicture = async (ui: Awaited<ReturnType<Engine['ui']['mount']>>) =>
+  (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
+
+test('model and slots collapse and expand by hand', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
+  const ui = await open($)
+  expect(await modelPicture(ui)).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ })).toBeDefined()
+  await ui.press({ key: 'toggle-model' })
+  await ui.press({ key: 'toggle-slots' })
+  expect(await modelPicture(ui)).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ })).toBeUndefined()
+  await ui.press({ key: 'toggle-model' })
+  expect(await modelPicture(ui)).toBeDefined()
+  await ui.unmount()
+})
+
+test('model and slots collapse when printing starts, can be opened, and reopen when it ends', async ($, on) => {
+  const cfg: World = { pane: { stage: 'ready', views: VIEWS }, views: true, status: READY }
+  const w = world(on, cfg)
+  const ui = await open($)
+  expect(await modelPicture(ui), 'check 1').toBeDefined()
+  cfg.status = PRINTING
+  await w.clock.advance(61_000)
+  expect(await modelPicture(ui), 'check 2').toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ }), 'check 3').toBeUndefined()
+  await ui.press({ key: 'toggle-model' })
+  await w.clock.advance(11_000)
+  expect(await modelPicture(ui), 'check 4').toBeDefined()
+  cfg.status = { ...READY, state: 'completed' }
+  // Polls run every 10 s while printing, on 3 s ticks: allow one full period plus a tick.
+  await w.clock.advance(15_000)
+  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ }), 'check 5').toBeDefined()
+  await ui.unmount()
+})

@@ -3,7 +3,7 @@
 
 import type { ElementTable } from 'claude-code'
 
-import type { Build, PaneFile, PrinterStatus, Views } from '../types'
+import type { Build, Collapsed, PaneFile, PrinterStatus, Views } from '../types'
 import {
   STAGE_LABELS, STAGES, STATE_LABELS, endsAt, formatMinutes, isRunning, percent, slotLabel, stageOf, todoOf,
 } from './logic'
@@ -20,6 +20,7 @@ export type ViewModel = {
   plateClear: boolean
   mapping: number[]
   sent: boolean
+  collapsed: Collapsed
   nowMs: number
 }
 
@@ -32,6 +33,7 @@ export type Actions = {
   print: () => void
   fix: (error: string) => void
   reply: (text: string) => void
+  toggleSection: (section: keyof Collapsed) => void
 }
 
 const RTL = 'rtl' as const
@@ -67,8 +69,12 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button, Link } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
   const title = m.views?.title ?? m.pane?.title ?? ''
+  const header = <Button key="toggle-model" plain label={`${m.collapsed.model ? '◂' : '▾'} המודל`}
+                         onPress={() => act.toggleSection('model')} />
+  if (m.collapsed.model) return <Box key="model-box" flexDirection="column">{header}</Box>
   return (
     <Box key="model-box" flexDirection="column" gap={1}>
+      {header}
       {m.svg && Svg
         ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={280} />
         : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
@@ -97,14 +103,17 @@ function swatches(slots: NonNullable<PrinterStatus['slots']>, active: number | n
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 60" width="232" height="60">${cells.join('')}</svg>`
 }
 
-function slotsBox(el: ElementTable, m: ViewModel) {
-  const { Box, Text } = el
+function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
+  const { Box, Text, Button } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
   const slots = m.status?.slots ?? []
   if (!slots.length) return null
+  const header = <Button key="toggle-slots" plain label={`${m.collapsed.slots ? '◂' : '▾'} חריצי פילמנט`}
+                         onPress={() => act.toggleSection('slots')} />
+  if (m.collapsed.slots) return <Box key="slots" flexDirection="column">{header}</Box>
   return (
     <Box key="slots" flexDirection="column">
-      <Text dir={RTL} bold>חריצי פילמנט</Text>
+      {header}
       {Svg ? <Svg key="swatches" source={swatches(slots, m.status?.active_slot)} alt="ארבעת חריצי הפילמנט" /> : null}
       {slots.map(s => (
         <Text dir={RTL} dimColor={!s.has_filament}>
@@ -188,7 +197,7 @@ export function drawPane(el: ElementTable, m: ViewModel, act: Actions) {
       {stages(el, m)}
       {readyCard(el, m, act)}
       {model(el, m, act)}
-      {slotsBox(el, m)}
+      {slotsBox(el, m, act)}
       {statusBox(el, m)}
       {ageLine(el, m)}
     </Box>

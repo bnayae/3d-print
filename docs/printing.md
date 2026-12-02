@@ -18,6 +18,7 @@ A pane titled **הדפסה** opens beside the chat when a project starts, and po
 - **The stages:** idea, model, size, slicing, ready to print, printing, feedback.
 - **The model:** a picture that turns slowly by itself, with rotate buttons, and **תלת-ממד מלא** for the full 3D viewer in your browser.
 - **The four filament slots, as colours.**
+- **Folding:** the model and the slots fold away when a print starts, so progress is on top. Press their headers to open them, and they open again by themselves when the print ends.
 - **During a print:** progress, layer, time left and when it ends.
 
 When a print is ready, choose the filament for each colour, tick **the plate is empty and clean**, and press **הדפס**. The pane sends your choice to Claude, which uploads, checks and starts the print and reports in the chat. The pane never sends commands to the printer itself. If it's closed, type `/print-pane`.
