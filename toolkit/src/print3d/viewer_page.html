@@ -28,6 +28,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; he
 #stage { position: relative; background: var(--stage); border-radius: 6px; overflow: hidden; min-height: 320px; }
 #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.legend { position: absolute; inset-inline-start: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 14px; pointer-events: none; }
+.legend span { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 14px; height: 14px; border-radius: 3px; flex: none; }
 aside { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-width: 0; }
 h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
 .row { display: flex; align-items: center; gap: 8px; }
@@ -151,19 +154,49 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(b64(p.positions)), 3));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(b64(p.indices)), 1));
-    g.computeVertexNormals();
-    model.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: display(p.colour), roughness: 0.55, metalness: 0.05 })));
+    // Shared vertices would average normals across sharp edges and smear the shape:
+    // shade each face on its own, and draw the real edges (folds over 25 degrees) as lines.
+    const flat = g.toNonIndexed(); flat.computeVertexNormals();
+    const c = display(p.colour);
+    model.add(new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+    model.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25),
+      new THREE.LineBasicMaterial({ color: c.clone().multiplyScalar(0.45) })));
+  }
+  if (M.parts.length > 1) { // name each part by its colour, so nobody has to guess which is which
+    const legend = document.createElement("div"); legend.className = "legend";
+    for (const p of M.parts) {
+      const row = document.createElement("span"), sw = document.createElement("i");
+      sw.style.background = "#" + display(p.colour).getHexString();
+      row.append(sw, document.createTextNode(p.name)); legend.append(row);
+    }
+    stage.append(legend);
   }
 
+  // Frame the model itself (not the whole bed) so it fills the view in any window shape:
+  // a long thin part in a narrow pane used to be cut off, and in a wide one shrank to a line.
+  let userMoved = false;
+  controls.addEventListener("start", () => { userMoved = true; });
   function frame() {
-    const r = Math.max(BED[0], BED[1]) * 0.75;
-    camera.position.set(0, r * 1.05, r * 1.6);
-    controls.target.set(0, Math.min(40, base[2] * scale[2] / 2), 0);
+    world.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) box.setFromObject(plate);
+    const centre = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 10);
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    const dist = (radius * 1.15) / Math.sin(Math.min(vfov, hfov) / 2);
+    const dir = new THREE.Vector3(0, 1.05, 1.6).normalize();
+    camera.position.copy(centre).addScaledVector(dir, dist);
+    camera.near = Math.max(0.1, dist / 100); camera.far = dist * 20 + 1000; camera.updateProjectionMatrix();
+    controls.target.copy(centre);
     controls.update();
   }
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight || w;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (!userMoved) frame();
+    render();
   }
   function render() { renderer.render(scene, camera); }
   new ResizeObserver(resize).observe(stage);
@@ -223,8 +256,9 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     });
   });
   $("lock").addEventListener("change", e => { if (e.target.checked) apply([scale[0], scale[0], scale[0]]); else apply(scale); });
-  $("fitbed").addEventListener("click", () => { const f = fitScale(); $("lock").checked = true; apply([f, f, f]); });
-  $("reset").addEventListener("click", () => { $("lock").checked = true; apply([1, 1, 1]); });
+  const reframe = () => { userMoved = false; frame(); render(); };
+  $("fitbed").addEventListener("click", () => { const f = fitScale(); $("lock").checked = true; apply([f, f, f]); reframe(); });
+  $("reset").addEventListener("click", () => { $("lock").checked = true; apply([1, 1, 1]); reframe(); });
 
   // ---------- hand the choice to Claude ----------
   const choiceText = () => scale[0] === scale[1] && scale[1] === scale[2]
@@ -239,6 +273,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       const s = snap.exists && snap.data().scale;
       if (Array.isArray(s) && s.length === 3 && s.every(v => typeof v === "number" && v > 0)) {
         $("lock").checked = s[0] === s[1] && s[1] === s[2]; apply(s);
+        if (!userMoved) { frame(); render(); }
       }
     } catch { /* no saved choice yet */ }
   })();
@@ -259,6 +294,6 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       () => { const r = document.createRange(); r.selectNodeContents($("saytext")); getSelection().removeAllRanges(); getSelection().addRange(r); });
   });
 
-  frame(); apply([1, 1, 1]); resize();
+  apply([1, 1, 1]); resize();
 })();
 </script>
