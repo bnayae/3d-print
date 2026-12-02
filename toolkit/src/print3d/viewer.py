@@ -113,5 +113,10 @@ def build_viewer(
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page, encoding="utf-8")
+    from print3d.paneviews import render_views  # paneviews uses simplify() from here
+
+    pane = render_views([(part.name, filaments[part.filament - 1].colour, v - centre, f)
+                         for (v, f), part in zip(meshes, parts)],
+                        out.parent / "pane", data["title"], data["size_mm"])
     return {"viewer": str(out), "triangles": shown, "original_triangles": int(total_faces),
-            "size_mm": data["size_mm"]}
+            "size_mm": data["size_mm"], "pane_views": pane}
