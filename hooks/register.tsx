@@ -33,6 +33,8 @@ const sentFor = atom({ plugin: '3d-print', key: 'sentFor' } as const, null as st
 
 // Per load: the state file's path, the SVG cache, and timer bookkeeping.
 let statePath: string | null = null
+let whereTriedAt = -Infinity
+const WHERE_RETRY_MS = 60_000
 let paneOpened = false
 let lastStatusAt = 0
 let busy = false
@@ -64,10 +66,18 @@ function dirOf(path: string): string {
 
 /** Re-reads pane.json; true when the project or stage changed (time to show the pane). */
 async function loadPane($: $T): Promise<boolean> {
-  if (!statePath) statePath = ((await toolkit($, ['pane', 'where']))?.path as string | undefined) ?? null
+  if (!statePath) {
+    // A missing uv or a broken toolkit must not start a process every few seconds.
+    const now = await $.clock.now()
+    if (now - whereTriedAt < WHERE_RETRY_MS) return false
+    whereTriedAt = now
+    statePath = ((await toolkit($, ['pane', 'where']))?.path as string | undefined) ?? null
+    if (!statePath) return false
+  }
   const pane = await readJson<PaneFile>($, statePath)
   const prev = (await read($, snap)).pane
   if (pane?.updated_at === prev?.updated_at && pane?.project === prev?.project) return false
+  svgCache.clear() // pictures are re-read for the new state; old ones are dropped
   const views = await readJson<Views>($, pane?.views)
   const build = await readJson<Build>($, pane?.build)
   await update($, snap, s => ({ ...s, pane, views, build }))

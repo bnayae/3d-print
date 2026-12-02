@@ -1,5 +1,5 @@
 import type { On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { endsAt, formatMinutes, printMessage, stageOf } from './logic'
@@ -237,4 +237,22 @@ test('todo reply button sends its text', async ($, on) => {
   await ui.press({ key: 'reply' })
   expect(w.sent).toEqual(['הורדתי את ההדפסה מהמשטח'])
   await ui.unmount()
+})
+
+// ---------- review fixes ----------
+
+test('a broken toolkit is retried at most once a minute', async ($, on) => {
+  const clock = mock.clock(on, { now: 0 })
+  let whereCalls = 0
+  on('process.run', () => {
+    whereCalls += 1
+    return { value: { exitCode: 3, stdout: '', stderr: 'uv: not found', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('command.register', () => ({ value: { command: 'print-pane' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await clock.advance(30_000)
+  expect(whereCalls).toBeLessThanOrEqual(1)
+  await clock.advance(31_000)
+  expect(whereCalls).toBeLessThanOrEqual(2)
 })
