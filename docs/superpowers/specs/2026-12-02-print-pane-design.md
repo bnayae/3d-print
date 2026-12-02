@@ -132,6 +132,15 @@ The pane also derives the stage from the printer: a running print shows the prin
 - `skills/prep-print/references/ready-to-print.md` and Step 4: show the camera picture only when the printer has a camera (this one doesn't); the plate question is asked either way.
 - User docs: a short "The print pane" section in `docs/printing.md`.
 
+## Design B (chosen 2026-12-02)
+
+Chosen from the options page (https://claude.ai/artifact/GRYnf17ebm85LNor5JDgwJ), with all three suggestions:
+
+- The model and the slots are cards (rounded border). A folded card keeps a summary in its header: a tiny picture and the size for the model, one dot per slot (used ones ringed) for the slots.
+- Views: front, angle, above and **below** as buttons (the current one primary), plus ◀ ▶ around and the turn toggle. **פתח ב-OrcaSlicer** runs `open -a OrcaSlicer <build project>`; a local action, not a printer command.
+- Slots are drawn as four spools in one SVG. When a build exists, the slots it uses are lit with their grams (from `used_g` and the chosen mapping) and the rest are dimmed.
+- Pictures are rendered as a palette PNG inside the SVG from a 60,000-triangle mesh (full detail, about 15 KB a view) instead of vector triangles from about 1,500 (holes in thin walls, about 115 KB).
+
 ## Differences from R1
 
 - No light button. Start comes from the pane, but through Claude (section 5), not as a printer command.

@@ -48,7 +48,7 @@ Only when the model has a mechanism (hinge, snap fit, thread, press fit, moving 
 
 ## Step 3: view, size and build
 
-Every print gets the 3D viewer before it is sliced, and again with the exact estimate. The user never touches OrcaSlicer: Claude does all slicing.
+Every print gets the 3D viewer before it is sliced, and again with the exact estimate. Claude does all slicing; the pane's **פתח ב-OrcaSlicer** opens the project for a user who wants to adjust it by hand (if they do, ask what they changed and slice again with those settings).
 
 ### 3a. Viewer
 

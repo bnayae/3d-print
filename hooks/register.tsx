@@ -157,10 +157,11 @@ function actions($: $T): Actions {
       void stopTurn()
       void update($, viewKey, k => nextView(k, dir))
     },
-    top: () => {
+    setView: key => {
       void stopTurn()
-      void update($, viewKey, () => 'top')
+      void update($, viewKey, () => key)
     },
+    openSlicer: () => void openSlicer($),
     toggleTurn: () => void update($, autoTurn, on => !on),
     togglePlate: () => void update($, plateClear, on => !on),
     chooseSlot: (tool, slot) => void update($, mapping, m => m.map((v, i) => (i === tool ? slot : v))),
@@ -168,6 +169,20 @@ function actions($: $T): Actions {
     fix: error => void $.prompt.submit({ text: fixMessage(error) }),
     reply: text => void $.prompt.submit({ text }),
     toggleSection: section => void update($, collapsed, c => ({ ...c, [section]: !c[section] })),
+  }
+}
+
+/** Opens the build's OrcaSlicer project on this computer, for the user to adjust by hand. */
+async function openSlicer($: $T): Promise<void> {
+  const s = await read($, snap)
+  const project = s.build?.project
+  if (!project || !s.pane) return
+  const path = project.startsWith('/') ? project : `${s.pane.project}/${project}`
+  try {
+    const r = await $.process.run(['open', '-a', 'OrcaSlicer', path], { timeoutMs: 15_000 })
+    if (r.exitCode !== 0) $.ui.toast('לא הצלחתי לפתוח את OrcaSlicer')
+  } catch {
+    $.ui.toast('לא הצלחתי לפתוח את OrcaSlicer')
   }
 }
 

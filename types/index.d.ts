@@ -52,6 +52,8 @@ export type Build = {
   used_g?: number[]
   colours?: string[]
   mapping?: { tool: number; slot: number }[]
+  /** The OrcaSlicer project (.3mf) the build sliced; absolute, or relative to the project folder. */
+  project?: string
 }
 
 /** Which pane sections are folded: collapsed by itself when a print starts, opened again when it ends. */

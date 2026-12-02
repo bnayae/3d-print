@@ -1,6 +1,6 @@
 // Pure helpers for the print pane: no `$`, so they are easy to test.
 
-import type { PaneFile, PrinterStatus, Slot, Stage, Todo } from '../types'
+import type { Build, PaneFile, PrinterStatus, Slot, Stage, Todo } from '../types'
 
 export const STAGES: readonly Stage[] = ['idea', 'model', 'size', 'slice', 'ready', 'printing', 'feedback']
 
@@ -125,4 +125,65 @@ export function printBlocker(plateClear: boolean, mapping: readonly number[], sl
     if (s && !s.has_filament) return `חריץ ${n} ריק`
   }
   return undefined
+}
+
+/** The view buttons under the model picture, in the order drawn. */
+export const VIEW_CHIPS: readonly (readonly [string, string])[] = [
+  ['000', 'מלפנים'], ['045', 'בזווית'], ['top', 'מלמעלה'], ['bottom', 'מלמטה'],
+]
+
+/** "138 × 66 × 24 מ״מ" from the model's size. */
+export function sizeLabel(size: readonly number[] | undefined): string {
+  return size && size.length === 3 ? `${size.map(n => Math.round(n)).join(' × ')} מ״מ` : ''
+}
+
+/** Grams this print needs from each slot: tool i goes to chosen[i] (else the build's slot). */
+export function slotUse(build: Build | null, chosen: readonly number[]): Map<number, number> {
+  const use = new Map<number, number>()
+  build?.colours?.forEach((_, i) => {
+    const slot = chosen[i] ?? build.mapping?.[i]?.slot
+    if (slot) use.set(slot, (use.get(slot) ?? 0) + (build.used_g?.[i] ?? 0))
+  })
+  return use
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const colourOf = (s: Slot) => (/^#[0-9a-fA-F]{6}$/.test(s.colour) ? s.colour : '#888888')
+
+/** One line per slot, for the picture's alt text and for screen readers. */
+export function slotsAlt(slots: readonly Slot[], use: Map<number, number>, active?: number | null): string {
+  const parts = slots.map(s => {
+    const what = !s.has_filament ? 'ריק'
+      : use.size ? (use.has(s.slot) ? `${Math.round((use.get(s.slot) ?? 0) * 10) / 10} ג׳` : 'לא בשימוש') : 'טעון'
+    return `חריץ ${s.slot}: ${s.material || '?'} ${s.colour}, ${what}${s.slot === active ? ', פעיל' : ''}`
+  })
+  return `חריצי הפילמנט: ${parts.join('; ')}`
+}
+
+/** Four spools in a row, slot 1 on the right; the ones this print uses are lit, the rest quiet. */
+export function spoolsSvg(slots: readonly Slot[], use: Map<number, number>, active?: number | null): string {
+  const W = 300, col = W / 4
+  const cells = slots.map((s, i) => {
+    const cx = W - col * (i + 0.5)
+    const used = !use.size || use.has(s.slot)
+    const op = s.has_filament && used ? 1 : 0.35
+    const fill = s.has_filament ? colourOf(s) : 'none'
+    const ring = s.slot === active ? `<circle cx="${cx}" cy="30" r="25" fill="none" stroke="#1E88E5" stroke-width="3"/>` : ''
+    const note = !s.has_filament ? 'ריק' : use.size ? (use.has(s.slot) ? `${Math.round((use.get(s.slot) ?? 0) * 10) / 10} ג׳` : 'לא בשימוש') : esc(s.material || '')
+    return `<g opacity="${op}">${ring}<circle cx="${cx}" cy="30" r="21" fill="${fill}" stroke="#8a8a8a" stroke-width="1.5"`
+      + `${s.has_filament ? '' : ' stroke-dasharray="4 3"'}/><circle cx="${cx}" cy="30" r="7" fill="#f4f4f4" stroke="#8a8a8a" stroke-width="1.5"/>`
+      + `<text x="${cx}" y="68" font-size="13" font-weight="600" text-anchor="middle" fill="#7a7a7a">חריץ ${s.slot}</text>`
+      + `<text x="${cx}" y="85" font-size="12" text-anchor="middle" fill="#7a7a7a">${note}</text></g>`
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 92" width="${W}" height="92" font-family="Heebo,Arial,sans-serif">${cells.join('')}</svg>`
+}
+
+/** The folded header's summary: one dot per slot, the used ones ringed. */
+export function dotsSvg(slots: readonly Slot[], use: Map<number, number>): string {
+  const dots = slots.map((s, i) => {
+    const cx = 64 - 16 * i - 8
+    const ring = use.has(s.slot) ? `<circle cx="${cx}" cy="9" r="7.5" fill="none" stroke="#1E88E5" stroke-width="2"/>` : ''
+    return `${ring}<circle cx="${cx}" cy="9" r="5" fill="${s.has_filament ? colourOf(s) : 'none'}" stroke="#8a8a8a" stroke-width="1"/>`
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 18" width="64" height="18">${dots.join('')}</svg>`
 }

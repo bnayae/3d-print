@@ -50,10 +50,11 @@ function world(on: On, w: World) {
   const files: Record<string, string> = {}
   if (w.pane) files[STATE] = JSON.stringify({ project: '/p/hat', title: 'כובע', views: null, updated_at: 't1', ...w.pane })
   if (w.views) {
-    files[VIEWS] = JSON.stringify({ title: 'כובע', size_mm: [1, 2, 3], parts: [], views: {
+    files[VIEWS] = JSON.stringify({ title: 'כובע', size_mm: [137.9, 66.3, 24], parts: [], views: {
       '000': 'view-000.svg', '045': 'view-045.svg', '090': 'view-090.svg', '135': 'view-135.svg',
-      '180': 'view-180.svg', '225': 'view-225.svg', '270': 'view-270.svg', '315': 'view-315.svg', top: 'view-top.svg' } })
-    for (const k of ['000', '045', '090', '135', '180', '225', '270', '315', 'top'])
+      '180': 'view-180.svg', '225': 'view-225.svg', '270': 'view-270.svg', '315': 'view-315.svg', top: 'view-top.svg',
+      bottom: 'view-bottom.svg' } })
+    for (const k of ['000', '045', '090', '135', '180', '225', '270', '315', 'top', 'bottom'])
       files[`/p/hat/preview/pane/view-${k}.svg`] = `<svg xmlns="http://www.w3.org/2000/svg"><title>${k}</title></svg>`
   }
   if (w.build) files[BUILD] = JSON.stringify(w.build)
@@ -62,7 +63,9 @@ function world(on: On, w: World) {
     if (text === undefined) throw new Error(`no file ${e.path}`)
     return { value: text }
   })
+  const runs: string[][] = []
   on('process.run', (_, e) => {
+    runs.push([...e.argv])
     const args = e.argv.slice(e.argv.indexOf('3dp') + 1).join(' ')
     const outputs = args === 'pane where' ? { path: STATE } : args === 'status' ? (w.status ?? READY) : {}
     return { value: { exitCode: 0, stdout: JSON.stringify({ ok: true, outputs }), stderr: '',
@@ -73,7 +76,7 @@ function world(on: On, w: World) {
   on('ui.toast', (_, e) => { toasts.push(String(e.text)); return { value: undefined } })
   on('prompt.submit', (_, e) => { sent.push(e.text); return { text: e.text } })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  return { sent, toasts, opened, files, clock }
+  return { sent, toasts, opened, files, clock, runs }
 }
 
 /** Runs /print-pane as the person would. */
@@ -183,7 +186,7 @@ test('logic', () => {
 
 // ---------- talking back to Claude (Task 5) ----------
 
-const BUILD_JSON = { seconds: 540, total_g: 38, colours: ['#FFFFFF', '#161616'],
+const BUILD_JSON = { seconds: 540, total_g: 38, used_g: [20.5, 17.5], project: 'print/hat.3mf', colours: ['#FFFFFF', '#161616'],
                      mapping: [{ tool: 0, slot: 1 }, { tool: 1, slot: 2 }] }
 const READY_PANE = { stage: 'ready', build: BUILD }
 
@@ -307,6 +310,8 @@ test('pops up on a printer error even when the pane was never opened by hand', a
 // ---------- collapsible model and slots ----------
 
 type Finder = { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown> }[]> }
+const svgByAlt = async (ui: Finder, start: string) =>
+  (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith(start))
 const modelPicture = async (ui: Finder) =>
   (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
 
@@ -314,11 +319,11 @@ test('model and slots collapse and expand by hand', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
   const ui = await open($)
   expect(await modelPicture(ui)).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ })).toBeDefined()
+  expect(await svgByAlt(ui, 'חריצי הפילמנט')).toBeDefined()
   await ui.press({ key: 'toggle-model' })
   await ui.press({ key: 'toggle-slots' })
   expect(await modelPicture(ui)).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ })).toBeUndefined()
+  expect(await svgByAlt(ui, 'חריצי הפילמנט')).toBeUndefined()
   await ui.press({ key: 'toggle-model' })
   expect(await modelPicture(ui)).toBeDefined()
   await ui.unmount()
@@ -332,13 +337,55 @@ test('model and slots collapse when printing starts, can be opened, and reopen w
   cfg.status = PRINTING
   await w.clock.advance(61_000)
   expect(await modelPicture(ui), 'check 2').toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ }), 'check 3').toBeUndefined()
+  expect(await svgByAlt(ui, 'חריצי הפילמנט'), 'check 3').toBeUndefined()
   await ui.press({ key: 'toggle-model' })
   await w.clock.advance(11_000)
   expect(await modelPicture(ui), 'check 4').toBeDefined()
   cfg.status = { ...READY, state: 'completed' }
   // Polls run every 10 s while printing, on 3 s ticks: allow one full period plus a tick.
   await w.clock.advance(15_000)
-  expect(await ui.find({ type: 'Text', text: /^חריץ 1 ·/ }), 'check 5').toBeDefined()
+  expect(await svgByAlt(ui, 'חריצי הפילמנט'), 'check 5').toBeDefined()
+  await ui.unmount()
+})
+
+// ---------- design B: cards, views, spools, summaries, slicer ----------
+
+test('the view chips include the view from below', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
+  const ui = await open($)
+  await ui.press({ key: 'view-bottom' })
+  expect(String((await modelPicture(ui))?.props.source)).toContain('<title>bottom</title>')
+  await ui.press({ key: 'view-000' })
+  expect(String((await modelPicture(ui))?.props.source)).toContain('<title>000</title>')
+  await ui.unmount()
+})
+
+test('folded cards keep a summary in their header', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD }, views: true, build: BUILD_JSON })
+  const ui = await open($)
+  await ui.press({ key: 'toggle-model' })
+  await ui.press({ key: 'toggle-slots' })
+  expect(await ui.find({ type: 'Text', text: /138 × 66 × 24 מ״מ/ })).toBeDefined()
+  expect(await svgByAlt(ui, 'תמונה קטנה של')).toBeDefined()
+  expect(String((await svgByAlt(ui, 'צבעי ההדפסה'))?.props.alt)).toContain('חריץ 1')
+  await ui.unmount()
+})
+
+test('the slots say what this print uses', async ($, on) => {
+  world(on, { pane: { stage: 'ready', build: BUILD }, build: BUILD_JSON })
+  const ui = await open($)
+  const alt = String((await svgByAlt(ui, 'חריצי הפילמנט'))?.props.alt)
+  expect(alt).toContain('חריץ 1: PLA #FFFFFF, 20.5 ג׳')
+  expect(alt).toContain('חריץ 2: PLA #161616, 17.5 ג׳')
+  expect(alt).toContain('חריץ 4: PLA #067749, לא בשימוש')
+  expect(alt).toContain('חריץ 3: PLA #C0392B, ריק')
+  await ui.unmount()
+})
+
+test('open in OrcaSlicer opens the project file', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready', build: BUILD, views: VIEWS }, views: true, build: BUILD_JSON })
+  const ui = await open($)
+  await ui.press({ key: 'open-slicer' })
+  expect(w.runs).toContainEqual(['open', '-a', 'OrcaSlicer', '/p/hat/print/hat.3mf'])
   await ui.unmount()
 })

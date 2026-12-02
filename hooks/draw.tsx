@@ -5,7 +5,8 @@ import type { ElementTable } from 'claude-code'
 
 import type { Build, Collapsed, PaneFile, PrinterStatus, Views } from '../types'
 import {
-  STAGE_LABELS, STAGES, STATE_LABELS, endsAt, formatMinutes, isRunning, percent, slotLabel, stageOf, todoOf,
+  STAGE_LABELS, STAGES, STATE_LABELS, VIEW_CHIPS, dotsSvg, endsAt, formatMinutes, isRunning, percent, sizeLabel,
+  slotLabel, slotUse, slotsAlt, spoolsSvg, stageOf, todoOf,
 } from './logic'
 
 export type ViewModel = {
@@ -26,7 +27,8 @@ export type ViewModel = {
 
 export type Actions = {
   rotate: (dir: 1 | -1) => void
-  top: () => void
+  setView: (key: string) => void
+  openSlicer: () => void
   toggleTurn: () => void
   togglePlate: () => void
   chooseSlot: (tool: number, slot: number) => void
@@ -69,38 +71,40 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button, Link } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
   const title = m.views?.title ?? m.pane?.title ?? ''
-  const header = <Button key="toggle-model" plain label={`${m.collapsed.model ? '◂' : '▾'} המודל`}
-                         onPress={() => act.toggleSection('model')} />
-  if (m.collapsed.model) return <Box key="model-box" flexDirection="column">{header}</Box>
+  const size = sizeLabel(m.views?.size_mm)
+  const folded = m.collapsed.model
   return (
-    <Box key="model-box" flexDirection="column" gap={1}>
-      {header}
-      {m.svg && Svg
-        ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={280} />
-        : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
-      {m.svg
-        ? <Box flexDirection="row-reverse" gap={1}>
-            <Button key="rot-right" label="▶" onPress={() => act.rotate(1)} />
-            <Button key="rot-left" label="◀" onPress={() => act.rotate(-1)} />
-            <Button key="top" label="מלמעלה" onPress={act.top} />
-            <Button key="turn" label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
+    <Box key="model-box" flexDirection="column" gap={1} borderStyle="round" padding={1}>
+      <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
+        <Button key="toggle-model" plain label={`${folded ? '◂' : '▾'} המודל`} onPress={() => act.toggleSection('model')} />
+        {folded && m.svg && Svg ? <Svg key="model-thumb" source={m.svg} alt={`תמונה קטנה של ${title}`} width={24} height={24} /> : null}
+        {folded && size ? <Text dir={RTL} dimColor>{size}</Text> : null}
+      </Box>
+      {folded ? null : (
+        <Box flexDirection="column" gap={1}>
+          {m.svg && Svg
+            ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={280} height={280} />
+            : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
+          {m.svg
+            ? <Box flexDirection="row-reverse" flexWrap="wrap" gap={1}>
+                {VIEW_CHIPS.map(([k, label]) => (
+                  <Button key={`view-${k}`} label={label} variant={m.viewKey === k ? 'primary' : 'secondary'}
+                          onPress={() => act.setView(k)} />
+                ))}
+                <Button key="rot-right" label="▶" onPress={() => act.rotate(1)} />
+                <Button key="rot-left" label="◀" onPress={() => act.rotate(-1)} />
+                <Button key="turn" label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
+              </Box>
+            : null}
+          <Box flexDirection="row-reverse" flexWrap="wrap" gap={2} alignItems="center">
+            {m.pane?.viewer_url ? <Link href={m.pane.viewer_url} label="תלת-ממד מלא" /> : null}
+            {m.build?.project ? <Button key="open-slicer" label="פתח ב-OrcaSlicer" onPress={act.openSlicer} /> : null}
           </Box>
-        : null}
-      {m.pane?.viewer_url ? <Link href={m.pane.viewer_url} label="תלת-ממד מלא" /> : null}
+          {size ? <Text dir={RTL} dimColor>{size}</Text> : null}
+        </Box>
+      )}
     </Box>
   )
-}
-
-function swatches(slots: NonNullable<PrinterStatus['slots']>, active: number | null | undefined): string {
-  const cells = slots.map((s, i) => {
-    const x = 8 + (3 - i) * 56 // slot 1 on the right, for a right-to-left reader
-    const fill = s.has_filament ? s.colour : 'none'
-    const ring = s.slot === active ? '<circle cx="' + (x + 22) + '" cy="22" r="21" fill="none" stroke="#1E88E5" stroke-width="3"/>' : ''
-    return `<rect x="${x}" y="6" width="44" height="32" rx="6" fill="${fill}" stroke="#888" stroke-width="2"`
-      + (s.has_filament ? '' : ' stroke-dasharray="4 3"') + `/>${ring}`
-      + `<text x="${x + 22}" y="54" font-size="13" text-anchor="middle" fill="#888">${s.slot}</text>`
-  })
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 60" width="232" height="60">${cells.join('')}</svg>`
 }
 
 function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
@@ -108,18 +112,18 @@ function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
   const Svg = 'Svg' in el ? el.Svg : undefined
   const slots = m.status?.slots ?? []
   if (!slots.length) return null
-  const header = <Button key="toggle-slots" plain label={`${m.collapsed.slots ? '◂' : '▾'} חריצי פילמנט`}
-                         onPress={() => act.toggleSection('slots')} />
-  if (m.collapsed.slots) return <Box key="slots" flexDirection="column">{header}</Box>
+  const use = slotUse(m.build, m.mapping)
+  const folded = m.collapsed.slots
+  const alt = slotsAlt(slots, use, m.status?.active_slot)
   return (
-    <Box key="slots" flexDirection="column">
-      {header}
-      {Svg ? <Svg key="swatches" source={swatches(slots, m.status?.active_slot)} alt="ארבעת חריצי הפילמנט" /> : null}
-      {slots.map(s => (
-        <Text dir={RTL} dimColor={!s.has_filament}>
-          {slotLabel(s)}{s.slot === m.status?.active_slot ? ' · פעיל' : ''}
-        </Text>
-      ))}
+    <Box key="slots" flexDirection="column" gap={1} borderStyle="round" padding={1}>
+      <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
+        <Button key="toggle-slots" plain label={`${folded ? '◂' : '▾'} חריצי פילמנט`} onPress={() => act.toggleSection('slots')} />
+        {folded && Svg ? <Svg key="slot-dots" source={dotsSvg(slots, use)} alt={`צבעי ההדפסה: ${alt}`} width={64} height={18} /> : null}
+      </Box>
+      {folded ? null
+        : Svg ? <Svg key="spools" source={spoolsSvg(slots, use, m.status?.active_slot)} alt={alt} width={300} height={92} />
+        : <Text dir={RTL}>{alt}</Text>}
     </Box>
   )
 }
