@@ -12,7 +12,7 @@ From an idea to a print. Claude does the clicking; you do the hands-on parts and
 
 ## The print pane
 
-A pane titled **הדפסה** opens beside the chat when a project starts. It shows:
+A pane titled **הדפסה** opens beside the chat when a project starts, and pops up again when it's your turn or when the printer starts, pauses, finishes or hits an error. It never takes the keyboard from the chat. It shows:
 
 - **What you need to do now.** If it's a reply, there's a button for it.
 - **The stages:** idea, model, size, slicing, ready to print, printing, feedback.

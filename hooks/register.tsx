@@ -64,7 +64,7 @@ function dirOf(path: string): string {
   return path.slice(0, path.lastIndexOf('/'))
 }
 
-/** Re-reads pane.json; true when the project or stage changed (time to show the pane). */
+/** Re-reads pane.json; true when it is worth showing the pane: a new project or stage, or the user's turn. */
 async function loadPane($: $T): Promise<boolean> {
   if (!statePath) {
     // A missing uv or a broken toolkit must not start a process every few seconds.
@@ -83,18 +83,23 @@ async function loadPane($: $T): Promise<boolean> {
   await update($, snap, s => ({ ...s, pane, views, build }))
   if (build?.mapping?.length) await update($, mapping, () => build.mapping!.map(m => m.slot))
   if (pane?.project !== prev?.project) await update($, viewKey, () => '000')
-  return !!pane && (pane.project !== prev?.project || pane.stage !== prev?.stage)
+  if (!pane) return false
+  const usersTurn = pane.todo?.who === 'user'
+    && (prev?.todo?.who !== 'user' || prev?.todo?.text !== pane.todo.text)
+  return pane.project !== prev?.project || pane.stage !== prev?.stage || usersTurn
 }
 
-async function loadStatus($: $T): Promise<void> {
+/** Polls the printer; true when its state changed in a way the user should see (the toast moments). */
+async function loadStatus($: $T): Promise<boolean> {
   lastStatusAt = await $.clock.now()
   const status = (await toolkit($, ['status'])) as PrinterStatus | null
-  if (!status) return // keep the last values; their age shows they are stale
+  if (!status) return false // keep the last values; their age shows they are stale
   const prev = (await read($, snap)).status
   const message = toastFor(prev, status)
   if (message) $.ui.toast(message)
   const at = await $.clock.now()
   await update($, snap, s => ({ ...s, status, statusAt: at }))
+  return !!message
 }
 
 async function openPane($: $T): Promise<void> {
@@ -109,7 +114,9 @@ async function tick($: $T): Promise<void> {
     if (await loadPane($)) await openPane($)
     const s = await read($, snap)
     const period = isRunning(s.status) ? STATUS_ACTIVE_MS : STATUS_IDLE_MS
-    if ((paneOpened || isRunning(s.status)) && (await $.clock.now()) - lastStatusAt >= period) await loadStatus($)
+    // Poll while a project is active too, so a finished print or an error pops the pane up.
+    const watching = paneOpened || !!s.pane || isRunning(s.status)
+    if (watching && (await $.clock.now()) - lastStatusAt >= period && (await loadStatus($))) await openPane($)
   } finally {
     busy = false
   }

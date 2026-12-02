@@ -100,7 +100,7 @@ The pane also derives the stage from the printer: a running print shows the prin
 - **At session start:** register the `/print-pane` command and learn the state file's path (`3dp pane where`).
 - **Running the toolkit:** `$.process.run(["uv", "run", "--project", `${$.plugin.root}/toolkit`, "3dp", ...])`, as the MCP server already does.
 - **Polling:** read `pane.json` every 3 s (a file read). Run `3dp status` with `$.process.run` every 10 s while printing or paused, and every 60 s otherwise, only while the pane is shown or a print runs.
-- **Opening:** the pane opens on its own (without focus) when `pane.json` names a new project or stage, once per change. `/print-pane` opens it by hand.
+- **Opening:** the pane opens on its own (without focus) when `pane.json` names a new project or stage, once per change. It also pops up (without focus) when the todo becomes the user's, and on the printer changes that raise a toast (started, paused, finished, cancelled, error); status is polled whenever a project is active (user request, 2026-12-02). `/print-pane` opens it by hand.
 - **Drawing:** the sections in Goals, Hebrew text with `dir: 'rtl'`. The model view turns by cycling the eight around-views every 2.5 s, and stops once the user presses a rotate button. The Desktop widget placement shows a short glance (todo card and progress).
 - **Band and toasts** as in Goals; a toast only on a state *change*.
 - **State** in `$.state` (declared in `types/index.d.ts`); no secrets ever reach it.

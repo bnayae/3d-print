@@ -43,7 +43,8 @@ type World = {
 
 /** Stands for the engine: files, the toolkit, the pane and the prompt. */
 function world(on: On, w: World) {
-  mock.clock(on, { now: new Date(2026, 11, 2, 14, 0, 0).getTime() })
+  const clock = mock.clock(on, { now: new Date(2026, 11, 2, 14, 0, 0).getTime() })
+  const opened: string[] = []
   const sent: string[] = []
   const toasts: string[] = []
   const files: Record<string, string> = {}
@@ -68,11 +69,11 @@ function world(on: On, w: World) {
                       isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('command.register', () => ({ value: { command: 'print-pane' } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', (_, e) => { opened.push(String(e.id)); return { value: { isPlaced: true } } })
   on('ui.toast', (_, e) => { toasts.push(String(e.text)); return { value: undefined } })
   on('prompt.submit', (_, e) => { sent.push(e.text); return { text: e.text } })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  return { sent, toasts }
+  return { sent, toasts, opened, files, clock }
 }
 
 /** Runs /print-pane as the person would. */
@@ -259,4 +260,46 @@ test('a broken toolkit is retried at most once a minute', async ($, on) => {
   expect(whereCalls).toBeLessThanOrEqual(1)
   await clock.advance(31_000)
   expect(whereCalls).toBeLessThanOrEqual(2)
+})
+
+// ---------- pops up when needed ----------
+
+const pane = (extra: Record<string, unknown>) =>
+  JSON.stringify({ project: '/p/hat', title: 'כובע', views: null, ...extra })
+
+test('pops up when it becomes the user\'s turn', async ($, on) => {
+  const w = world(on, { pane: { stage: 'slice', todo: { who: 'claude', text: 'חותך', reply: null } } })
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await w.clock.advance(3000)
+  expect(w.opened).toHaveLength(1)
+  w.files[STATE] = pane({ stage: 'slice', updated_at: 't2', todo: { who: 'claude', text: 'עדיין חותך', reply: null } })
+  await w.clock.advance(3000)
+  expect(w.opened).toHaveLength(1)
+  w.files[STATE] = pane({ stage: 'slice', updated_at: 't3', todo: { who: 'user', text: 'בחר גודל', reply: null } })
+  await w.clock.advance(3000)
+  expect(w.opened).toHaveLength(2)
+})
+
+test('pops up when the printer finishes, and not on a plain refresh', async ($, on) => {
+  const cfg: World = { pane: { stage: 'printing' }, status: PRINTING }
+  const w = world(on, cfg)
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await w.clock.advance(3000)
+  expect(w.opened).toHaveLength(1)
+  await w.clock.advance(30_000)
+  expect(w.opened).toHaveLength(1)
+  cfg.status = { ...READY, state: 'completed' }
+  await w.clock.advance(12_000)
+  expect(w.opened).toHaveLength(2)
+})
+
+test('pops up on a printer error even when the pane was never opened by hand', async ($, on) => {
+  const cfg: World = { pane: { stage: 'ready' }, status: READY }
+  const w = world(on, cfg)
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await w.clock.advance(3000)
+  const before = w.opened.length
+  cfg.status = { ...READY, state: 'error', error: 'E0103' }
+  await w.clock.advance(61_000)
+  expect(w.opened.length).toBe(before + 1)
 })
