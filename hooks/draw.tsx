@@ -24,6 +24,8 @@ export type ViewModel = {
   collapsed: Collapsed
   slicerChanged: boolean
   nowMs: number
+  /** Seated inline above the prompt (12 lines in the editor) rather than docked beside the chat. */
+  compact?: boolean
 }
 
 export type Actions = {
@@ -81,9 +83,9 @@ function stages(el: ElementTable, m: ViewModel) {
   )
 }
 
-/** The stage's controls float over the picture's corners, always shown (the editor reveals nothing on hover). */
-const floating = { position: 'absolute' } as const
-
+/** The model card: a toolbar of views and turning above the picture, the open buttons under it. All in the flow,
+ *  right to left: the editor draws no hover reveal and no overlay. Docked, the picture fills the pane's width;
+ *  inline above the prompt (12 lines) it is small, so the card still shows whole. */
 function model(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
@@ -101,24 +103,22 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
       {folded ? null : (
         <Box key="model-body" flexDirection="column" alignItems="flex-end" gap={1}>
           {m.svg && Svg ? (
-            <Box key="model-stage" position="relative">
-              <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={300} height={300} />
-              <Box {...floating} top={0} right={0} flexDirection="row-reverse" gap={0}>
+            <Box key="model-stage" flexDirection="column" alignItems="flex-end" gap={1}>
+              <Box key="model-tools" flexDirection="row-reverse" flexWrap="wrap" alignItems="center" gap={1}>
                 {VIEW_CHIPS.map(([k, label]) => (
                   <Button key={`view-${k}`} label={k === chip.key ? chip.label : label}
                           variant={k === chip.key ? 'primary' : 'secondary'} onPress={() => act.setView(k)} />
                 ))}
-              </Box>
-              <Box {...floating} bottom={0} right={0} flexDirection="row-reverse" gap={1}>
                 <Button key="rot-right" label="▶" variant="secondary" onPress={() => act.rotate(1)} />
                 <Button key="rot-left" label="◀" variant="secondary" onPress={() => act.rotate(-1)} />
+                <Button key="turn" plain label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
               </Box>
-              <Box {...floating} bottom={0} left={0} flexDirection="row-reverse" gap={1}>
+              {m.compact
+                ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={160} height={160} />
+                : <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} />}
+              <Box key="model-open" flexDirection="row-reverse" gap={1}>
                 {m.pane?.viewer_url ? <Button key="open-3d" label="⤢ תלת-ממד" variant="secondary" onPress={act.open3d} /> : null}
                 {m.build?.project ? <Button key="open-slicer" label="↗ OrcaSlicer" variant="secondary" onPress={act.openSlicer} /> : null}
-              </Box>
-              <Box {...floating} top={0} left={0}>
-                <Button key="turn" plain label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
               </Box>
             </Box>
           ) : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
@@ -231,6 +231,9 @@ export function drawPane(el: ElementTable, m: ViewModel, act: Actions) {
   return (
     <Box flexDirection="column" gap={1}>
       <Text dir={RTL} bold size="heading">{m.pane.title}</Text>
+      {m.compact
+        ? <Text key="narrow" dir={RTL} dimColor>החלונית קטנה כי חלון Claude צר. הרחב אותו (800 פיקסלים ומעלה) והיא תעבור לצד הצ׳אט, בגובה מלא.</Text>
+        : null}
       {todoCard(el, m, act)}
       {slicerNotice(el, m, act)}
       {stages(el, m)}

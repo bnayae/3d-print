@@ -147,7 +147,7 @@ The user's changes in OrcaSlicer win. The build details are also kept beside the
 
 ## Preview design A, "studio" (chosen 2026-12-02)
 
-From the preview options page (https://claude.ai/artifact/AFGAWFmCY5qeC4v6mKrey2). The picture fills the card on a studio backdrop baked into the SVG (radial gradient, floor shadow on side views). Its controls float over its corners (`position: absolute`) and are always shown: a hover reveal (`display: none` under a hover scope) showed nothing in the VS Code pane, so the user chose always-visible controls (2026-12-02). The turn toggle sits at the top left. Views pill at the top right; ◀ ▶ at the bottom right; **⤢ תלת-ממד** and **↗ OrcaSlicer** as two identical secondary buttons at the bottom left (the full viewer opens with `open <url>`, no longer a Link). The current view always has the primary style, also after turning with the arrows: any turn but the front marks "זווית", with its degrees when not 45°. The pane opens on the angle view.
+From the preview options page (https://claude.ai/artifact/AFGAWFmCY5qeC4v6mKrey2). The picture fills the card on a studio backdrop baked into the SVG (radial gradient, floor shadow on side views). Its controls sit in the flow, right to left: views, ◀ ▶ and the turn toggle in a toolbar above the picture, the two open buttons under it. The VS Code pane draws neither the hover reveal nor the absolute overlay (both tried on 2026-12-02), so nothing floats. Views pill at the top right; ◀ ▶ at the bottom right; **⤢ תלת-ממד** and **↗ OrcaSlicer** as two identical secondary buttons at the bottom left (the full viewer opens with `open <url>`, no longer a Link). The current view always has the primary style, also after turning with the arrows: any turn but the front marks "זווית", with its degrees when not 45°. The pane opens on the angle view.
 
 ## Hebrew first (user, 2026-12-02)
 
@@ -167,6 +167,6 @@ Colours, spacing and shade levels; the exact triangle budget; the Desktop widget
 
 ### Pane height and colour pickers (2026-12-02)
 
-- **Height:** above the prompt the pane asks for two thirds of the surface's rows (`paneRows`, at least 20; 40 before the first draw). The first draw reports the surface's height, and the pane is opened again with that size. A height the person dragged still wins.
+- **Height:** where the pane sits is the VS Code extension's choice, read from its webview (2.1.334): a Claude panel at least 800 px wide docks the pane beside the chat at full height, resizable by dragging; a narrower panel seats it inline above the prompt at a fixed 12 lines (`max-height: 12lh`), ignoring the `rows` asked. So inline the pane draws compact (a 160 px picture) and says to widen the Claude panel; docked, the picture fills the pane's width. On the terminal the pane still asks two thirds of the rows (`paneRows`).
 - **Colour pickers:** each colour of the print is a row: a swatch of the filament in the chosen slot (a dashed ring when the slot is empty), then a picker whose options read "חריץ 2 · PLA · ירוק". Colours are named (nearest of a short list of spool colours), never shown as hex codes, and the picker has no label, so nothing is said twice.
 

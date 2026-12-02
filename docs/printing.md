@@ -12,16 +12,18 @@ From an idea to a print. Claude does the clicking; you do the hands-on parts and
 
 ## The print pane
 
-A pane titled **הדפסה** opens beside the chat when a project starts, and pops up again when it's your turn or when the printer starts, pauses, finishes or hits an error. It never takes the keyboard from the chat. It shows:
+A pane titled **הדפסה** opens when a project starts, and pops up again when it's your turn or when the printer starts, pauses, finishes or hits an error. It never takes the keyboard from the chat. It shows:
 
 - **What you need to do now.** If it's a reply, there's a button for it.
 - **The stages:** idea, model, size, slicing, ready to print, printing, feedback.
-- **The model:** a sharp picture on a soft studio backdrop that turns slowly by itself. Point at it and its controls appear over it: the views (front, angle, above, below; the current one is marked), ◀ ▶ to turn it, and the open buttons. **תלת-ממד מלא** opens the full 3D viewer in your browser, and **פתח ב-OrcaSlicer** opens the sliced project in OrcaSlicer if you want to adjust it yourself. Save there (⌘S) and the pane offers **השתמש בשינויים מ-OrcaSlicer**: Claude slices your saved project, and Print waits until it has.
+- **The model:** a sharp picture on a soft studio backdrop that turns slowly by itself. Above it: the views (front, angle, above, below; the current one is marked), ◀ ▶ to turn it, and a button to stop the turning. Under it, the open buttons. **תלת-ממד מלא** opens the full 3D viewer in your browser, and **פתח ב-OrcaSlicer** opens the sliced project in OrcaSlicer if you want to adjust it yourself. Save there (⌘S) and the pane offers **השתמש בשינויים מ-OrcaSlicer**: Claude slices your saved project, and Print waits until it has.
 - **The four filament slots, as spools.** The ones this print uses are lit, with the grams each needs; the rest are dimmed.
 - **Folding:** the model and the slots fold away when a print starts, so progress is on top. Press their headers to open them, and they open again by themselves when the print ends. A folded header still shows the essentials: the print's colours as dots, and the model's size.
 - **During a print:** progress, layer, time left and when it ends.
 
 When a print is ready, choose the filament for each colour, tick **the plate is empty and clean**, and press **הדפס**. The pane sends your choice to Claude, which uploads, checks and starts the print and reports in the chat. The pane never sends commands to the printer itself. If it's closed, type `/print-pane`.
+
+In VS Code, make the Claude panel at least 800 pixels wide: the pane then sits beside the chat at full height, and you can drag its edge. In a narrower panel it sits above the prompt, 12 lines tall.
 
 While a print runs, a short status line above the prompt shows progress, and a notice appears when the print starts, pauses, finishes or hits an error.
 

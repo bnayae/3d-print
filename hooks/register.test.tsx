@@ -487,11 +487,11 @@ test('the folded slots header shows the grams of each used filament, with larger
 
 // ---------- design A: studio, controls float over the picture ----------
 
-test('the view, turn and open controls float over the picture, always shown', async ($, on) => {
+test('the controls sit in the flow, right to left: views and turning above the picture, open buttons below', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
               views: true, build: BUILD_JSON })
   const ui = await open($)
-  type Node = { props?: Record<string, unknown>; hover?: unknown; children?: unknown[] }
+  type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
   const parentOf = (n: unknown, key: string, parent?: Node): Node | undefined => {
     if (!n || typeof n !== 'object') return undefined
     const node = n as Node
@@ -500,13 +500,30 @@ test('the view, turn and open controls float over the picture, always shown', as
     return undefined
   }
   const tree = await ui.drawn()
-  for (const button of ['view-000', 'rot-left', 'open-3d', 'open-slicer', 'turn']) {
+  for (const button of ['view-000', 'rot-left', 'turn', 'open-3d', 'open-slicer']) {
     const box = parentOf(tree, button)
-    expect(box?.props?.position, button).toBe('absolute')
-    expect(box?.props?.display, button).toBeUndefined()
-    expect(box?.hover, button).toBeUndefined()
+    expect(box?.props?.position, button).toBeUndefined()
+    expect(box?.props?.flexDirection, button).toBe('row-reverse')
   }
+  expect(parentOf(tree, 'view-000')?.props?.key).toBe('model-tools')
+  expect(parentOf(tree, 'open-3d')?.props?.key).toBe('model-open')
   await ui.unmount()
+})
+
+test('inline above the prompt the picture is small and the pane says how to get the tall seat', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await runCommand($)
+  const inline = await $.ui.mount({ ...PANE, surface: 'vscode', props: { ...PANE.props, placement: 'inline' } } as never)
+  const small = (await inline.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
+  expect(small?.props.width).toBe(160)
+  expect(await inline.find({ type: 'Text', text: /800 פיקסלים/ })).toBeTruthy()
+  await inline.unmount()
+  const docked = await $.ui.mount({ ...PANE, surface: 'vscode' })
+  const big = (await docked.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
+  expect(big?.props.width).toBeUndefined()
+  expect(await docked.find({ type: 'Text', text: /800 פיקסלים/ })).toBeFalsy()
+  await docked.unmount()
 })
 
 test('the current view is marked, also when turning with the arrows', async ($, on) => {
