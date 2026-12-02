@@ -97,9 +97,38 @@ export function todoOf(pane: PaneFile | null, status: PrinterStatus | null): Tod
   return pane?.todo ?? { who: 'none', text: '', reply: null }
 }
 
+/** Named colours a filament spool usually comes in, for words in place of a hex code. */
+const COLOUR_NAMES: readonly (readonly [string, readonly [number, number, number]])[] = [
+  ['לבן', [255, 255, 255]], ['שחור', [0, 0, 0]], ['אפור', [128, 128, 128]], ['כסוף', [192, 192, 192]],
+  ['אדום', [200, 30, 40]], ['כתום', [240, 130, 20]], ['צהוב', [245, 215, 30]], ['ירוק', [20, 140, 70]],
+  ['ירוק בהיר', [130, 210, 90]], ['תכלת', [80, 190, 230]], ['כחול', [30, 80, 200]], ['סגול', [130, 60, 170]],
+  ['ורוד', [240, 120, 170]], ['חום', [120, 70, 35]], ['בז׳', [225, 200, 160]], ['זהב', [200, 160, 50]],
+]
+
+function rgb(hex: string): [number, number, number] | undefined {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(hex)
+  if (!m) return undefined
+  const n = parseInt(m[1]!, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/** "ירוק" for #067749: the nearest named colour, or the code itself when it is no colour. */
+export function colourName(hex: string): string {
+  const c = rgb(hex)
+  if (!c) return hex
+  let best = COLOUR_NAMES[0]!, bestD = Infinity
+  for (const entry of COLOUR_NAMES) {
+    const [r, g, b] = entry[1]
+    const d = 2 * (c[0] - r) ** 2 + 4 * (c[1] - g) ** 2 + 3 * (c[2] - b) ** 2
+    if (d < bestD) { bestD = d; best = entry }
+  }
+  return best[0]
+}
+
+/** A slot in words, for a picker: "חריץ 2 · PLA · ירוק". */
 export function slotLabel(s: Slot): string {
-  const base = `חריץ ${s.slot} · ${s.material || '?'} · ${s.colour}`
-  return s.has_filament ? base : `${base} · ריק`
+  const base = `חריץ ${s.slot} · ${s.material || '?'}`
+  return s.has_filament ? `${base} · ${colourName(s.colour)}` : `${base} · ריק`
 }
 
 export function printMessage(project: string, colours: readonly string[], mapping: readonly number[]): string {
@@ -214,4 +243,24 @@ export function chipFor(viewKey: string): { key: string; label: string } {
     return { key: chip[0], label: chip[1] }
   }
   return { key: '045', label: viewKey === '045' ? 'זווית' : `זווית · ${Number(viewKey)}°` }
+}
+
+/** The colour picked for one of the print's colours, as a swatch: the filament in the chosen slot, or a
+ *  dashed ring when that slot is empty or unknown. */
+export function swatchSvg(colour: string | undefined): { source: string; size: number } {
+  const size = 22, r = 9
+  const ok = !!colour && !!rgb(colour)
+  const fill = ok ? colour! : 'none'
+  const dash = ok ? '' : ' stroke-dasharray="3 2"'
+  return {
+    source: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`
+      + `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="${fill}" stroke="#8a8a8a" stroke-width="1.5"${dash}/></svg>`,
+    size,
+  }
+}
+
+/** Body rows asked for while the pane sits above the prompt: two thirds of the surface, so the picture and
+ *  the next card show without scrolling; before the first draw, a fixed guess. A height the person dragged wins. */
+export function paneRows(rows: number | undefined): number {
+  return rows ? Math.max(20, Math.floor((rows * 2) / 3)) : 40
 }

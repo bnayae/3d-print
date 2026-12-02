@@ -307,11 +307,33 @@ test('pops up when the printer finishes, and not on a plain refresh', async ($, 
   expect(w.opened).toHaveLength(2)
 })
 
-test('the pane asks for a tall seat above the prompt, so the picture fits', async ($, on) => {
+test('the pane asks for two thirds of the surface once it knows its height', async ($, on) => {
   const w = world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
   await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
   await runCommand($)
-  expect(w.openRows.at(-1)).toBeGreaterThanOrEqual(40)
+  expect(w.openRows.at(-1)).toBe(40)
+  const ui = await $.ui.mount({ ...PANE, surface: 'vscode', viewport: { columns: 80, rows: 90 },
+                                props: { ...PANE.props, placement: 'inline' } } as never)
+  await ui.drawn()
+  expect(w.openRows.at(-1)).toBe(60)
+  const asked = w.openRows.length
+  await ui.drawn()
+  expect(w.openRows).toHaveLength(asked) // the same height is not asked again
+  await ui.unmount()
+})
+
+test('the colour pickers show a swatch and the colour by name, once', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD }, views: true, build: BUILD_JSON })
+  const ui = await open($)
+  const select = await ui.find({ type: 'Select', key: 'slot-0' })
+  expect(select?.props.label).toBeUndefined()
+  const labels = (select?.props.options as { label?: string }[]).map(o => o.label ?? '')
+  expect(labels.some(l => /#[0-9A-Fa-f]{6}/.test(l))).toBe(false)
+  const swatches = (await ui.findAll({ type: 'Svg' })).map(x => String(x.props.alt)).filter(a => a.startsWith('צבע '))
+  expect(swatches).toHaveLength(2)
+  expect(swatches[0]).toMatch(/^צבע 1: \S/)
+  expect(swatches.join(' ')).not.toMatch(/#[0-9A-Fa-f]{6}/)
+  await ui.unmount()
 })
 
 test('pops up on a printer error even when the pane was never opened by hand', async ($, on) => {
@@ -465,21 +487,11 @@ test('the folded slots header shows the grams of each used filament, with larger
 
 // ---------- design A: studio, controls float over the picture ----------
 
-test('the view, turn and open controls float over the picture and appear on hover', async ($, on) => {
+test('the view, turn and open controls float over the picture, always shown', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
               views: true, build: BUILD_JSON })
   const ui = await open($)
-  // find() leaves hover out of props; the drawn tree keeps it beside them.
   type Node = { props?: Record<string, unknown>; hover?: unknown; children?: unknown[] }
-  const byKey = (n: unknown, key: string): Node | undefined => {
-    if (!n || typeof n !== 'object') return undefined
-    const node = n as Node
-    if (node.props?.key === key) return node
-    for (const c of node.children ?? []) { const hit = byKey(c, key); if (hit) return hit }
-    return undefined
-  }
-  // The floating Boxes carry no key (a keyed Box would be a hover scope of its own), so each is found as
-  // the parent of a button it holds.
   const parentOf = (n: unknown, key: string, parent?: Node): Node | undefined => {
     if (!n || typeof n !== 'object') return undefined
     const node = n as Node
@@ -488,13 +500,11 @@ test('the view, turn and open controls float over the picture and appear on hove
     return undefined
   }
   const tree = await ui.drawn()
-  expect(byKey(tree, 'model-stage')?.hover).toEqual({ scope: 'model-stage' })
-  for (const button of ['view-000', 'rot-left', 'open-3d', 'turn']) {
+  for (const button of ['view-000', 'rot-left', 'open-3d', 'open-slicer', 'turn']) {
     const box = parentOf(tree, button)
-    expect(box?.props?.key, button).toBeUndefined()
     expect(box?.props?.position, button).toBe('absolute')
-    expect(box?.props?.display, button).toBe('none')
-    expect(box?.hover, button).toEqual({ scope: 'model-stage', display: 'flex' })
+    expect(box?.props?.display, button).toBeUndefined()
+    expect(box?.hover, button).toBeUndefined()
   }
   await ui.unmount()
 })

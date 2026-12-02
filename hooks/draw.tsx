@@ -6,7 +6,7 @@ import type { ElementTable } from 'claude-code'
 import type { Build, Collapsed, PaneFile, PrinterStatus, Views } from '../types'
 import {
   STAGE_LABELS, STAGES, STATE_LABELS, VIEW_CHIPS, chipFor, dotsSvg, endsAt, formatMinutes, isRunning, percent, sizeLabel,
-  slotLabel, slotUse, slotsAlt, spoolsSvg, stageOf, todoOf,
+  colourName, slotLabel, slotUse, slotsAlt, spoolsSvg, stageOf, swatchSvg, todoOf,
 } from './logic'
 
 export type ViewModel = {
@@ -81,10 +81,8 @@ function stages(el: ElementTable, m: ViewModel) {
   )
 }
 
-/** The stage's floating controls: hidden until the pointer is over the picture (the 'model-stage' group).
- *  They carry no key: a keyed Box would be a hover scope of its own, and hidden it can never be hovered. */
-const STAGE = 'model-stage'
-const floating = { position: 'absolute', display: 'none', hover: { scope: STAGE, display: 'flex' } } as const
+/** The stage's controls float over the picture's corners, always shown (the editor reveals nothing on hover). */
+const floating = { position: 'absolute' } as const
 
 function model(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button } = el
@@ -103,7 +101,7 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
       {folded ? null : (
         <Box key="model-body" flexDirection="column" alignItems="flex-end" gap={1}>
           {m.svg && Svg ? (
-            <Box key="model-stage" position="relative" hover={{ scope: STAGE }}>
+            <Box key="model-stage" position="relative">
               <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={300} height={300} />
               <Box {...floating} top={0} right={0} flexDirection="row-reverse" gap={0}>
                 {VIEW_CHIPS.map(([k, label]) => (
@@ -156,6 +154,7 @@ function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
 
 function readyCard(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button, Select } = el
+  const Svg = 'Svg' in el ? el.Svg : undefined
   if (stageOf(m.pane, m.status) !== 'ready' || !m.build?.colours?.length) return null
   const b = m.build
   const colours = b.colours ?? []
@@ -169,10 +168,19 @@ function readyCard(el: ElementTable, m: ViewModel, act: Actions) {
     <Box key="ready" flexDirection="column" alignItems="flex-end" borderStyle="round" padding={1} gap={1}>
       <Text dir={RTL} bold>מוכן להדפסה</Text>
       <Text dir={RTL}>{time}{grams}</Text>
-      {colours.map((c, i) => (
-        <Select key={`slot-${i}`} label={`צבע ${i + 1} (${c})`} options={options}
-                value={String(m.mapping[i] ?? i + 1)} onSelect={v => act.chooseSlot(i, Number(v))} />
-      ))}
+      {colours.map((c, i) => {
+        const chosen = m.mapping[i] ?? i + 1
+        const slot = slots.find(s => s.slot === chosen)
+        const shown = slot ? (slot.has_filament ? slot.colour : undefined) : c
+        const swatch = swatchSvg(shown)
+        return (
+          <Box key={`map-${i}`} flexDirection="row-reverse" alignItems="center" gap={1}>
+            {Svg ? <Svg source={swatch.source} width={swatch.size} height={swatch.size}
+                        alt={`צבע ${i + 1}: ${shown ? colourName(shown) : 'ריק'}`} /> : null}
+            <Select key={`slot-${i}`} options={options} value={String(chosen)} onSelect={v => act.chooseSlot(i, Number(v))} />
+          </Box>
+        )
+      })}
       <Button key="plate" label={`${m.plateClear ? '☑' : '☐'} המשטח ריק ונקי`} onPress={act.togglePlate} />
       {m.sent
         ? <Text dir={RTL} bold>נשלח ל-Claude. ההדפסה תתחיל בקרוב.</Text>

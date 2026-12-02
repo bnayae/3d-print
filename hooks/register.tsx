@@ -12,7 +12,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Build, PaneFile, PrinterStatus, Snapshot, Views } from '../types'
 import { drawPane, drawWidget } from './draw'
 import type { Actions, ViewModel } from './draw'
-import { bandText, fixMessage, isRunning, nextView, printBlocker, printMessage, stageOf, toastFor, useSlicerMessage } from './logic'
+import { bandText, fixMessage, isRunning, nextView, paneRows, printBlocker, printMessage, stageOf, toastFor, useSlicerMessage } from './logic'
 
 type $T = EngineInterface
 
@@ -114,13 +114,14 @@ async function autoCollapse($: $T): Promise<void> {
   lastStage = stage
 }
 
-/** Body rows asked for while the pane sits above the prompt: tall enough for the picture and the next card;
- *  the surface caps it at what the layout spares, and a height the person dragged wins. */
-const PANE_ROWS = 60
+/** Rows the surface measured (from the pane's last draw) and the rows last asked for. */
+let surfaceRows: number | undefined
+let askedRows: number | undefined
 
 async function openPane($: $T): Promise<void> {
   paneOpened = true
-  await $.ui.open({ id: PANE, title: TITLE, rows: PANE_ROWS })
+  askedRows = paneRows(surfaceRows)
+  await $.ui.open({ id: PANE, title: TITLE, rows: askedRows })
 }
 
 async function tick($: $T): Promise<void> {
@@ -290,6 +291,11 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    // Once the surface says how tall it is, ask again for two thirds of it (an open of an open pane resizes it).
+    if (e.viewport?.rows) {
+      surfaceRows = e.viewport.rows
+      if (paneRows(surfaceRows) !== askedRows) void openPane($)
+    }
     const el = $.ui.resolve(e)
     const m = await model($)
     return e.props.placement === 'widget' ? drawWidget(el, m, actions($)) : drawPane(el, m, actions($))

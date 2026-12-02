@@ -147,7 +147,7 @@ The user's changes in OrcaSlicer win. The build details are also kept beside the
 
 ## Preview design A, "studio" (chosen 2026-12-02)
 
-From the preview options page (https://claude.ai/artifact/AFGAWFmCY5qeC4v6mKrey2). The picture fills the card on a studio backdrop baked into the SVG (radial gradient, floor shadow on side views). Its controls float over it (`position: absolute`, `display: none`) and appear while the pointer is on the picture: hover group `model-stage` (the stage Box and each floating Box share the scope). Views pill at the top right; ◀ ▶ at the bottom right; **⤢ תלת-ממד** and **↗ OrcaSlicer** as two identical secondary buttons at the bottom left (the full viewer opens with `open <url>`, no longer a Link). The current view always has the primary style, also after turning with the arrows: any turn but the front marks "זווית", with its degrees when not 45°. The pane opens on the angle view.
+From the preview options page (https://claude.ai/artifact/AFGAWFmCY5qeC4v6mKrey2). The picture fills the card on a studio backdrop baked into the SVG (radial gradient, floor shadow on side views). Its controls float over its corners (`position: absolute`) and are always shown: a hover reveal (`display: none` under a hover scope) showed nothing in the VS Code pane, so the user chose always-visible controls (2026-12-02). The turn toggle sits at the top left. Views pill at the top right; ◀ ▶ at the bottom right; **⤢ תלת-ממד** and **↗ OrcaSlicer** as two identical secondary buttons at the bottom left (the full viewer opens with `open <url>`, no longer a Link). The current view always has the primary style, also after turning with the arrows: any turn but the front marks "זווית", with its degrees when not 45°. The pane opens on the angle view.
 
 ## Hebrew first (user, 2026-12-02)
 
@@ -164,3 +164,9 @@ Everything sits on the right by default. Column boxes holding pictures, buttons 
 ## Left to the builder
 
 Colours, spacing and shade levels; the exact triangle budget; the Desktop widget glance; the wording of the Hebrew labels within the meanings above.
+
+### Pane height and colour pickers (2026-12-02)
+
+- **Height:** above the prompt the pane asks for two thirds of the surface's rows (`paneRows`, at least 20; 40 before the first draw). The first draw reports the surface's height, and the pane is opened again with that size. A height the person dragged still wins.
+- **Colour pickers:** each colour of the print is a row: a swatch of the filament in the chosen slot (a dashed ring when the slot is empty), then a picker whose options read "חריץ 2 · PLA · ירוק". Colours are named (nearest of a short list of spool colours), never shown as hex codes, and the picker has no label, so nothing is said twice.
+
