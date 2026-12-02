@@ -11,3 +11,4 @@ toolkit/tests/_tmp/
 
 # Written by Claude Code when it loads the hooks module
 .claude-plugin/types/
+.playwright-mcp/

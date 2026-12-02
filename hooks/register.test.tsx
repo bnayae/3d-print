@@ -467,8 +467,11 @@ test('cards hold their content on the right, and header rows run right to left',
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } },
               views: true, build: BUILD_JSON })
   const ui = await open($)
-  for (const key of ['todo', 'ready', 'model-box', 'model-body', 'slots'])
+  for (const key of ['todo', 'ready', 'model-body', 'slots'])
     expect((await ui.find({ type: 'Box', key }))?.props.alignItems, key).toBe('flex-end')
+  // The model card stretches its rows; each row runs right to left.
+  for (const key of ['model-head', 'model-tools', 'model-foot'])
+    expect((await ui.find({ type: 'Box', key }))?.props.flexDirection, key).toBe('row-reverse')
   for (const key of ['model-head', 'slots-head'])
     expect((await ui.find({ type: 'Box', key }))?.props.flexDirection, key).toBe('row-reverse')
   await ui.unmount()
@@ -487,7 +490,7 @@ test('the folded slots header shows the grams of each used filament, with larger
 
 // ---------- design A: studio, controls float over the picture ----------
 
-test('the controls sit in the flow, right to left: views and turning above the picture, open buttons below', async ($, on) => {
+test('the studio stage: views as a segmented control and turning above the picture, arrows and open buttons below', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
               views: true, build: BUILD_JSON })
   const ui = await open($)
@@ -505,8 +508,13 @@ test('the controls sit in the flow, right to left: views and turning above the p
     expect(box?.props?.position, button).toBeUndefined()
     expect(box?.props?.flexDirection, button).toBe('row-reverse')
   }
-  expect(parentOf(tree, 'view-000')?.props?.key).toBe('model-tools')
+  expect(parentOf(tree, 'view-000')?.props?.key).toBe('model-views')
+  expect(parentOf(tree, 'turn')?.props?.key).toBe('model-tools')
+  expect(parentOf(tree, 'rot-left')?.props?.key).toBe('model-arrows')
   expect(parentOf(tree, 'open-3d')?.props?.key).toBe('model-open')
+  // The current view is filled; the other views and every other control are quiet (outlined).
+  for (const b of ['view-000', 'view-top', 'turn', 'rot-left', 'open-3d', 'open-slicer'])
+    expect((await ui.find({ type: 'Button', key: b }))?.props.dimColor, b).toBe(true)
   await ui.unmount()
 })
 
@@ -516,12 +524,12 @@ test('inline above the prompt the picture is small and the pane says how to get 
   await runCommand($)
   const inline = await $.ui.mount({ ...PANE, surface: 'vscode', props: { ...PANE.props, placement: 'inline' } } as never)
   const small = (await inline.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
-  expect(small?.props.width).toBe(160)
+  expect(small?.props.width).toBe(150)
   expect(await inline.find({ type: 'Text', text: /800 פיקסלים/ })).toBeTruthy()
   await inline.unmount()
   const docked = await $.ui.mount({ ...PANE, surface: 'vscode' })
   const big = (await docked.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
-  expect(big?.props.width).toBeUndefined()
+  expect(big?.props.width).toBeGreaterThan(300) // 60 columns of about 7.5 px, less the padding
   expect(await docked.find({ type: 'Text', text: /800 פיקסלים/ })).toBeFalsy()
   await docked.unmount()
 })
@@ -530,7 +538,7 @@ test('the current view is marked, also when turning with the arrows', async ($, 
   world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
   const ui = await open($)
   const marked = async () => (await ui.findAll({ type: 'Button' }))
-    .filter(b => String(b.key).startsWith('view-') && b.props.variant === 'primary').map(b => `${b.key}:${b.text}`)
+    .filter(b => String(b.key).startsWith('view-') && !b.props.dimColor).map(b => `${b.key}:${b.text}`)
   expect(await marked()).toEqual(['view-045:זווית'])
   await ui.press({ key: 'rot-left' })
   expect(await marked()).toEqual(['view-000:חזית'])

@@ -297,7 +297,7 @@ export const register: Register = on => {
       if (paneRows(surfaceRows) !== askedRows) void openPane($)
     }
     const el = $.ui.resolve(e)
-    const m = { ...(await model($)), compact: e.props.placement === 'inline' }
+    const m = { ...(await model($)), compact: e.props.placement === 'inline', bodyColumns: e.props.bodyColumns }
     return e.props.placement === 'widget' ? drawWidget(el, m, actions($)) : drawPane(el, m, actions($))
   })
 

@@ -26,6 +26,8 @@ export type ViewModel = {
   nowMs: number
   /** Seated inline above the prompt (12 lines in the editor) rather than docked beside the chat. */
   compact?: boolean
+  /** Cells across the pane's body, as the surface measured. */
+  bodyColumns?: number
 }
 
 export type Actions = {
@@ -83,9 +85,16 @@ function stages(el: ElementTable, m: ViewModel) {
   )
 }
 
-/** The model card: a toolbar of views and turning above the picture, the open buttons under it. All in the flow,
- *  right to left: the editor draws no hover reveal and no overlay. Docked, the picture fills the pane's width;
- *  inline above the prompt (12 lines) it is small, so the card still shows whole. */
+/** The picture's side in CSS pixels: the pane's width (cells of about 7.5 px, less the cards' padding), at most
+ *  the 400 px it was drawn at; inline above the prompt (12 lines) small enough that the stage shows whole. */
+function pictureSize(m: ViewModel): number {
+  if (m.compact) return 150
+  return Math.max(160, Math.min(400, Math.round((m.bodyColumns ?? 52) * 7.5) - 60))
+}
+
+/** The model card, as the studio design within what the editor draws (no overlay, no hover): a dark stage with
+ *  the views as a segmented control (the current one filled, the rest quiet) and the turn toggle above the
+ *  picture, ◀ ▶ and the open buttons under it, right to left. */
 function model(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
@@ -94,31 +103,38 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
   const folded = m.collapsed.model
   const chip = chipFor(m.viewKey)
   return (
-    <Box key="model-box" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" padding={1}>
+    <Box key="model-box" flexDirection="column" alignItems="stretch" gap={1}>
       <Box key="model-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
-        <Button key="toggle-model" plain label={`${folded ? '◂' : '▾'} המודל`} onPress={() => act.toggleSection('model')} />
+        <Button key="toggle-model" plain dimColor label={`${folded ? '◂' : '▾'} המודל`} onPress={() => act.toggleSection('model')} />
         {folded && m.svg && Svg ? <Svg key="model-thumb" source={m.svg} alt={`תמונה קטנה של ${title}`} width={24} height={24} /> : null}
         {size ? <Text dir={RTL} dimColor>{size}</Text> : null}
       </Box>
       {folded ? null : (
         <Box key="model-body" flexDirection="column" alignItems="flex-end" gap={1}>
           {m.svg && Svg ? (
-            <Box key="model-stage" flexDirection="column" alignItems="flex-end" gap={1}>
-              <Box key="model-tools" flexDirection="row-reverse" flexWrap="wrap" alignItems="center" gap={1}>
-                {VIEW_CHIPS.map(([k, label]) => (
-                  <Button key={`view-${k}`} label={k === chip.key ? chip.label : label}
-                          variant={k === chip.key ? 'primary' : 'secondary'} onPress={() => act.setView(k)} />
-                ))}
-                <Button key="rot-right" label="▶" variant="secondary" onPress={() => act.rotate(1)} />
-                <Button key="rot-left" label="◀" variant="secondary" onPress={() => act.rotate(-1)} />
-                <Button key="turn" plain label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
+            <Box key="model-stage" flexDirection="column" alignItems="stretch" gap={1} borderStyle="round" padding={1}
+                 backgroundColor="#262626">
+              <Box key="model-tools" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
+                <Box key="model-views" flexDirection="row-reverse" flexWrap="nowrap" gap={0}>
+                  {VIEW_CHIPS.map(([k, label]) => (
+                    <Button key={`view-${k}`} label={k === chip.key ? chip.label : label}
+                            dimColor={k !== chip.key} onPress={() => act.setView(k)} />
+                  ))}
+                </Box>
+                <Button key="turn" dimColor label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
               </Box>
-              {m.compact
-                ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={160} height={160} />
-                : <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} />}
-              <Box key="model-open" flexDirection="row-reverse" gap={1}>
-                {m.pane?.viewer_url ? <Button key="open-3d" label="⤢ תלת-ממד" variant="secondary" onPress={act.open3d} /> : null}
-                {m.build?.project ? <Button key="open-slicer" label="↗ OrcaSlicer" variant="secondary" onPress={act.openSlicer} /> : null}
+              <Box key="model-picture" flexDirection="row" justifyContent="center">
+                <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={pictureSize(m)} height={pictureSize(m)} />
+              </Box>
+              <Box key="model-foot" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
+                <Box key="model-arrows" flexDirection="row-reverse" flexWrap="nowrap" gap={1}>
+                  <Button key="rot-right" label="▶" dimColor onPress={() => act.rotate(1)} />
+                  <Button key="rot-left" label="◀" dimColor onPress={() => act.rotate(-1)} />
+                </Box>
+                <Box key="model-open" flexDirection="row-reverse" flexWrap="nowrap" gap={1}>
+                  {m.pane?.viewer_url ? <Button key="open-3d" label="⤢ תלת-ממד" dimColor onPress={act.open3d} /> : null}
+                  {m.build?.project ? <Button key="open-slicer" label="↗ OrcaSlicer" dimColor onPress={act.openSlicer} /> : null}
+                </Box>
               </Box>
             </Box>
           ) : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
@@ -139,7 +155,7 @@ function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
   return (
     <Box key="slots" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" padding={1}>
       <Box key="slots-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
-        <Button key="toggle-slots" plain label={`${folded ? '◂' : '▾'} חריצי פילמנט`} onPress={() => act.toggleSection('slots')} />
+        <Button key="toggle-slots" plain dimColor label={`${folded ? '◂' : '▾'} חריצי פילמנט`} onPress={() => act.toggleSection('slots')} />
         {folded && Svg ? (() => {
           const d = dotsSvg(slots, use)
           return <Svg key="slot-dots" source={d.source} alt={`צבעי ההדפסה: ${alt}`} width={d.width} height={d.height} />
