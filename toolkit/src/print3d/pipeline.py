@@ -115,16 +115,33 @@ def create_project(
         "title": title,
         "scale": scale[0] if len(set(scale)) == 1 else list(scale),
     }
+    text = json.dumps(meta, ensure_ascii=False, indent=2)
     with zipfile.ZipFile(out, "a") as z:
-        z.writestr(META_NAME, json.dumps(meta, ensure_ascii=False, indent=2))
+        z.writestr(META_NAME, text)
+    # OrcaSlicer drops files it doesn't know when it saves a project, so keep a copy beside it.
+    meta_sidecar(out).write_text(text, encoding="utf-8")
     return out
+
+
+def meta_sidecar(project: Path) -> Path:
+    """`model.3mf` -> `model.print3d.json`: the build details, kept outside the project file."""
+    return Path(project).with_suffix(".print3d.json")
 
 
 def read_meta(project: Path) -> dict:
     try:
         with zipfile.ZipFile(project) as z:
             return json.loads(z.read(META_NAME))
-    except (OSError, zipfile.BadZipFile, KeyError, json.JSONDecodeError) as e:
+    except KeyError:
+        pass  # saved by OrcaSlicer: read the copy beside the project
+    except (OSError, zipfile.BadZipFile, json.JSONDecodeError) as e:
+        raise BadInput(
+            f"{Path(project).name} has no usable {META_NAME} ({e.__class__.__name__})",
+            hint="Only projects made by `3dp project` or `3dp build` can be packaged.",
+        ) from e
+    try:
+        return json.loads(meta_sidecar(project).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
         raise BadInput(
             f"{Path(project).name} has no usable {META_NAME} ({e.__class__.__name__})",
             hint="Only projects made by `3dp project` or `3dp build` can be packaged.",
@@ -159,9 +176,15 @@ def build_all(
     parts: list[Part], filaments: list[Filament], material: str, project: Path,
     bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0), slots: list[int] | None = None,
+    discard_slicer_changes: bool = False,
 ) -> dict:
     project = Path(project)
     package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
+    if not discard_slicer_changes and changed_in_slicer(project):
+        raise BadInput(
+            f"{project.name} was changed in OrcaSlicer after the last build; building again would overwrite those changes",
+            hint=f"Use them: `3dp reslice \"{project}\"`. Or start again from the STL files with --discard-slicer-changes.",
+        )
     # A failed build must not leave a previous run's results looking valid.
     (project.parent / "build.json").unlink(missing_ok=True)
     package.unlink(missing_ok=True)
@@ -195,3 +218,42 @@ def parse_slots(text: str | None, filaments: int) -> list[int] | None:
         raise BadInput(f"--slots needs one slot (1-4) per filament: got {text!r} for {filaments} filament(s)",
                        hint="Give one slot per --colour, in order.")
     return slots
+
+
+def changed_in_slicer(project: Path) -> bool:
+    """True when the project was saved (in OrcaSlicer) after the build that made it."""
+    project, info = Path(project), Path(project).parent / "build.json"
+    try:
+        return project.stat().st_mtime > info.stat().st_mtime + 1
+    except OSError:
+        return False
+
+
+def reslice(project: Path) -> dict:
+    """Slice a project as it was last saved (OrcaSlicer changes included) and package it again.
+    Keeps the slot mapping and colours of the previous build; times and grams come from this slice."""
+    project = Path(project)
+    meta = read_meta(project)
+    info_path = project.parent / "build.json"
+    try:
+        prev = json.loads(info_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = {}
+    package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
+    res = slice_stage(project, project.parent / "slice")
+    package_stage(res.gcode, project, package)
+    n = len(meta["filaments"])
+    info = {
+        "seconds": res.seconds,
+        "total_g": res.total_g,
+        "used_g": res.used_g,
+        "tool_count": n,
+        "scale": meta.get("scale", prev.get("scale", 1.0)),
+        "colours": [f["colour"].upper() for f in meta["filaments"]],
+        "mapping": prev.get("mapping") or [{"tool": i, "slot": i + 1} for i in range(n)],
+        "package": str(package),
+        "project": str(project),
+        "resliced_from_slicer": True,
+    }
+    info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    return info

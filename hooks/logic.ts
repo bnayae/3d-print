@@ -113,12 +113,18 @@ export function printMessage(project: string, colours: readonly string[], mappin
   return `הדפס (מחלונית ההדפסה): ${pairs}. המשטח ריק ונקי.\nprint-pane: ${JSON.stringify(data)}`
 }
 
+export function useSlicerMessage(project: string): string {
+  return `השתמש בשינויים מ-OrcaSlicer (מחלונית ההדפסה).\nprint-pane: ${JSON.stringify({ action: 'use-slicer-changes', project })}`
+}
+
 export function fixMessage(error: string): string {
   return `תקן את השגיאה ${error} (מחלונית ההדפסה).\nprint-pane: ${JSON.stringify({ action: 'fix', error })}`
 }
 
 /** Why Print can't be sent now, or undefined when it can. */
-export function printBlocker(plateClear: boolean, mapping: readonly number[], slots: readonly Slot[]): string | undefined {
+export function printBlocker(plateClear: boolean, mapping: readonly number[], slots: readonly Slot[],
+                             slicerChanged = false): string | undefined {
+  if (slicerChanged) return 'השינויים מ-OrcaSlicer עוד לא בקובץ: לחץ קודם "השתמש בשינויים מ-OrcaSlicer"'
   if (!plateClear) return 'סמן קודם שהמשטח ריק ונקי'
   for (const n of mapping) {
     const s = slots.find(x => x.slot === n)

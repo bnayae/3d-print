@@ -22,6 +22,7 @@ export type ViewModel = {
   mapping: number[]
   sent: boolean
   collapsed: Collapsed
+  slicerChanged: boolean
   nowMs: number
 }
 
@@ -29,6 +30,7 @@ export type Actions = {
   rotate: (dir: 1 | -1) => void
   setView: (key: string) => void
   openSlicer: () => void
+  useSlicer: () => void
   toggleTurn: () => void
   togglePlate: () => void
   chooseSlot: (tool: number, slot: number) => void
@@ -53,6 +55,17 @@ function todoCard(el: ElementTable, m: ViewModel, act: Actions) {
       {m.status?.reachable && m.status.error
         ? <Button key="fix" label="תקן את זה" variant="primary" onPress={() => act.fix(m.status?.error as string)} />
         : null}
+    </Box>
+  )
+}
+
+function slicerNotice(el: ElementTable, m: ViewModel, act: Actions) {
+  const { Box, Text, Button } = el
+  if (!m.slicerChanged) return null
+  return (
+    <Box key="slicer-notice" flexDirection="column" gap={1} borderStyle="round" borderColor="warning" padding={1}>
+      <Text dir={RTL}>שמרת שינויים ב-OrcaSlicer. קובץ ההדפסה עוד לא כולל אותם.</Text>
+      <Button key="use-slicer" label="השתמש בשינויים מ-OrcaSlicer" variant="primary" onPress={act.useSlicer} />
     </Box>
   )
 }
@@ -198,6 +211,7 @@ export function drawPane(el: ElementTable, m: ViewModel, act: Actions) {
     <Box flexDirection="column" gap={1}>
       <Text dir={RTL} bold size="heading">{m.pane.title}</Text>
       {todoCard(el, m, act)}
+      {slicerNotice(el, m, act)}
       {stages(el, m)}
       {readyCard(el, m, act)}
       {model(el, m, act)}

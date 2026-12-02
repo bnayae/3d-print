@@ -65,6 +65,8 @@ export type Snapshot = {
   statusAt: number
   views: Views | null
   build: Build | null
+  /** The build's OrcaSlicer project was saved after the build: the print file doesn't have those changes yet. */
+  slicerChanged: boolean
 }
 
 declare module 'claude-code' {

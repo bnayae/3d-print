@@ -35,6 +35,8 @@ def _add_project_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--scale", default=None, metavar="FACTOR|X,Y,Z", help="0.8, 80%% or per-axis 1,1,0.5")
     p.add_argument("--fit", default=None, choices=None, metavar="bed", help="largest size that fits the bed")
     p.add_argument("--slots", default=None, metavar="1,3", help="IFS slot for each filament, in order (build only)")
+    p.add_argument("--discard-slicer-changes", action="store_true",
+                   help="build: overwrite a project that was changed in OrcaSlicer")
     p.add_argument("-o", "--out", required=True, type=Path)
 
 
@@ -61,6 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", required=True, type=Path)
     _add_project_args(sub.add_parser("build", help="project, slice and package in one go"))
     sub.add_parser("status", help="printer state as JSON (read-only)")
+    p = sub.add_parser("reslice", help="slice a project as saved in OrcaSlicer and package it again")
+    p.add_argument("project", type=Path)
     p = sub.add_parser("pane", help="the print pane's state file")
     pane = p.add_subparsers(dest="pane_command", required=True)
     pane.add_parser("where", help="print the state file's path")
@@ -131,6 +135,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
             "vertex-clustering simplification for display only"
     if a.command == "pane":
         return _pane(a), None
+    if a.command == "reslice":
+        return pipeline.reslice(a.project), None
     if a.command == "status":
         return status.read_status(load_printer_config()), None
     if a.command == "env":
@@ -150,7 +156,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         return {"package": str(pipeline.package_stage(a.gcode, a.project, a.out))}, None
     args = _project_inputs(a)
     slots = pipeline.parse_slots(a.slots, len(args[1]))
-    return pipeline.build_all(*args, warnings, pipeline.resolve_scale(args[0], a.scale, a.fit), slots), None  # build
+    return pipeline.build_all(*args, warnings, pipeline.resolve_scale(args[0], a.scale, a.fit), slots,
+                              discard_slicer_changes=a.discard_slicer_changes), None  # build
 
 
 def main(argv: list[str] | None = None) -> int:

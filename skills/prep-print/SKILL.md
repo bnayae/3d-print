@@ -48,7 +48,7 @@ Only when the model has a mechanism (hinge, snap fit, thread, press fit, moving 
 
 ## Step 3: view, size and build
 
-Every print gets the 3D viewer before it is sliced, and again with the exact estimate. Claude does all slicing; the pane's **פתח ב-OrcaSlicer** opens the project for a user who wants to adjust it by hand (if they do, ask what they changed and slice again with those settings).
+Every print gets the 3D viewer before it is sliced, and again with the exact estimate. Claude does all slicing; the pane's **פתח ב-OrcaSlicer** opens the project for a user who wants to adjust it by hand (see "Changes made in OrcaSlicer" below).
 
 ### 3a. Viewer
 
@@ -90,6 +90,14 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 - Warning "Parts overlap the prime tower" → rebuild with `--bed-centre 100,100` (the prime tower is the small block that cleans the nozzle between colours).
 - Orca error "empty first layer" → the model doesn't sit flat or the mesh has a gap at the bottom. Check the orientation (`3dp inspect`), never delete faces to "clean" a mesh, and retry.
 - **Exit 3 with a setup hint (no template):** never send the user to OrcaSlicer. Look for an OrcaSlicer export already on the disk (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`), run `3dp setup --from "<file>" --material PLA`, and build again. Only if none exists, explain in one sentence what's missing and ask how they want to proceed.
+
+### Changes made in OrcaSlicer
+
+The user may open the project from the pane (**פתח ב-OrcaSlicer**), change it and save it (⌘S). Their changes win (user decision, 2026-12-02):
+
+- **`3dp build` refuses** to overwrite a project saved after the last build (exit 2, the hint names `3dp reslice`). Never pass `--discard-slicer-changes` unless the user asks to start again from the STL files.
+- **Use the changes** when the pane sends `print-pane: {"action":"use-slicer-changes", ...}` (its **השתמש בשינויים מ-OrcaSlicer** button), or when the build refuses: `3dp reslice "<project>/print/<name>.3mf"` slices the project as saved and packages it again; build.json keeps the slot mapping and gets the new time and grams. Then go to Step 4 with the new numbers (the pane's Print stays blocked until this is done).
+- If the user changed the colours or the number of parts in OrcaSlicer, say that the slot mapping may no longer match, and check it in the Step 4 message.
 
 ### 3d. Update the viewer
 

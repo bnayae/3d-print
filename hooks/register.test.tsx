@@ -39,6 +39,7 @@ type World = {
   status?: Record<string, unknown>
   views?: boolean
   build?: Record<string, unknown>
+  mtimes?: Record<string, number>
 }
 
 /** Stands for the engine: files, the toolkit, the pane and the prompt. */
@@ -64,6 +65,11 @@ function world(on: On, w: World) {
     return { value: text }
   })
   const runs: string[][] = []
+  on('fs.stat', (_, e) => {
+    const at = w.mtimes?.[e.path]
+    if (at === undefined) throw new Error(`no file ${e.path}`)
+    return { value: { kind: 'file', size: 1, mtimeMs: at, isLink: false } }
+  })
   on('process.run', (_, e) => {
     runs.push([...e.argv])
     const args = e.argv.slice(e.argv.indexOf('3dp') + 1).join(' ')
@@ -387,5 +393,36 @@ test('open in OrcaSlicer opens the project file', async ($, on) => {
   const ui = await open($)
   await ui.press({ key: 'open-slicer' })
   expect(w.runs).toContainEqual(['open', '-a', 'OrcaSlicer', '/p/hat/print/hat.3mf'])
+  await ui.unmount()
+})
+
+// ---------- changes made in OrcaSlicer ----------
+
+const SAVED_IN_ORCA = { '/p/hat/print/hat.3mf': 2_000_000, [BUILD]: 1_000_000 }
+
+test('a project saved in OrcaSlicer offers to use the changes', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready', build: BUILD, views: VIEWS }, views: true, build: BUILD_JSON,
+                        mtimes: SAVED_IN_ORCA })
+  const ui = await open($)
+  await ui.press({ key: 'use-slicer' })
+  expect(w.sent[0]).toContain('print-pane: {"action":"use-slicer-changes","project":"/p/hat"}')
+  await ui.unmount()
+})
+
+test('print waits until the OrcaSlicer changes are sliced', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready', build: BUILD }, build: BUILD_JSON, mtimes: SAVED_IN_ORCA })
+  const ui = await open($)
+  await ui.press({ key: 'plate' })
+  await ui.press({ key: 'print' })
+  expect(w.sent).toHaveLength(0)
+  expect(w.toasts.join(' ')).toContain('OrcaSlicer')
+  await ui.unmount()
+})
+
+test('no OrcaSlicer button when nothing changed there', async ($, on) => {
+  world(on, { pane: { stage: 'ready', build: BUILD, views: VIEWS }, views: true, build: BUILD_JSON,
+              mtimes: { '/p/hat/print/hat.3mf': 1_000_000, [BUILD]: 1_000_500 } })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Button', key: 'use-slicer' })).toBeUndefined()
   await ui.unmount()
 })

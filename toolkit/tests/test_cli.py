@@ -283,3 +283,55 @@ def test_status_command(capsys, monkeypatch):
     monkeypatch.setattr(status, "read_status", lambda cfg, http=None: {"reachable": False, "state": "unknown"})
     code, env, _ = run(capsys, "status")
     assert code == 0 and env["outputs"]["state"] == "unknown"
+
+
+# ---------- changes made in OrcaSlicer ----------
+
+def _orca_save(project):
+    """Rewrite the project the way OrcaSlicer saves it: our metadata file is gone."""
+    import shutil
+    tmp = project.with_suffix(".tmp")
+    with zipfile.ZipFile(project) as src, zipfile.ZipFile(tmp, "w") as dst:
+        for item in src.infolist():
+            if item.filename != "Metadata/print3d.json":
+                dst.writestr(item, src.read(item.filename))
+    shutil.move(tmp, project)
+
+
+def _build(capsys, stl, out, *extra):
+    return run(capsys, "build", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "--slots", "3", *extra, "-o", out)
+
+
+def test_meta_survives_an_orca_save(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    from print3d import pipeline
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    assert _build(capsys, stl, out)[0] == 0
+    _orca_save(out)
+    assert pipeline.read_meta(out)["filaments"][0]["colour"].upper() == "#FF0000"
+
+
+def test_reslice_uses_the_saved_project(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    assert _build(capsys, stl, out)[0] == 0
+    _orca_save(out)
+    (tmp_path / "print" / "model.gcode.3mf").unlink()
+    code, env, _ = run(capsys, "reslice", out)
+    assert code == 0, env.get("error")
+    bj = json.loads((tmp_path / "print" / "build.json").read_text())
+    assert bj["seconds"] == 3723 and bj["mapping"] == [{"tool": 0, "slot": 3}] and bj["colours"] == ["#FF0000"]
+    assert (tmp_path / "print" / "model.gcode.3mf").is_file() and env["outputs"]["package"] == bj["package"]
+
+
+def test_build_keeps_changes_made_in_orca(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    import os
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    assert _build(capsys, stl, out)[0] == 0
+    later = (tmp_path / "print" / "build.json").stat().st_mtime + 60
+    os.utime(out, (later, later))
+    code, env, _ = _build(capsys, stl, out)
+    assert code == 2 and "OrcaSlicer" in env["error"] and "reslice" in env["hint"]
+    code, env, _ = _build(capsys, stl, out, "--discard-slicer-changes")
+    assert code == 0, env.get("error")

@@ -141,6 +141,10 @@ Chosen from the options page (https://claude.ai/artifact/GRYnf17ebm85LNor5JDgwJ)
 - Slots are drawn as four spools in one SVG. When a build exists, the slots it uses are lit with their grams (from `used_g` and the chosen mapping) and the rest are dimmed.
 - Pictures are rendered as a palette PNG inside the SVG from a 60,000-triangle mesh (full detail, about 15 KB a view) instead of vector triangles from about 1,500 (holes in thin walls, about 115 KB).
 
+## Changes made in OrcaSlicer (user decision, 2026-12-02)
+
+The user's changes in OrcaSlicer win. The build details are also kept beside the project (`<name>.print3d.json`), because OrcaSlicer drops unknown files when it saves. `3dp build` refuses to overwrite a project saved after its build.json (`--discard-slicer-changes` overrides). `3dp reslice <project>` slices the project as saved, packages it, and rewrites build.json keeping the mapping. The pane compares the two modification times every tick; when the project is newer it shows **השתמש בשינויים מ-OrcaSlicer** (a `use-slicer-changes` message to Claude) and Print is blocked until the reslice.
+
 ## Differences from R1
 
 - No light button. Start comes from the pane, but through Claude (section 5), not as a printer command.
