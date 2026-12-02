@@ -1,0 +1,240 @@
+import type { On } from 'claude-code'
+import { expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+
+import { endsAt, formatMinutes, printMessage, stageOf } from './logic'
+
+const STATE = '/state/3d-print/pane.json'
+const VIEWS = '/p/hat/preview/pane/views.json'
+const BUILD = '/p/hat/print/build.json'
+
+const PANE = {
+  plugin: '3d-print',
+  component: 'Pane',
+  requestId: 'print',
+  props: {
+    title: 'הדפסה',
+    isFocused: false,
+    bodyColumns: 60,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 40 },
+    view: {},
+  },
+} as const
+
+const SLOTS = [
+  { slot: 1, colour: '#FFFFFF', material: 'PLA', has_filament: true },
+  { slot: 2, colour: '#161616', material: 'PLA', has_filament: true },
+  { slot: 3, colour: '#C0392B', material: 'PLA', has_filament: false },
+  { slot: 4, colour: '#067749', material: 'PLA', has_filament: true },
+]
+const READY = { reachable: true, state: 'ready', checked_at: 'x', error: null, slots: SLOTS }
+const PRINTING = {
+  ...READY, state: 'printing', progress: 0.41, layer: 30, layers: 123, remaining_s: 540,
+  nozzle: [218, 220], bed: [60, 60], active_slot: 1,
+}
+
+type World = {
+  pane?: Record<string, unknown>
+  status?: Record<string, unknown>
+  views?: boolean
+  build?: Record<string, unknown>
+}
+
+/** Stands for the engine: files, the toolkit, the pane and the prompt. */
+function world(on: On, w: World) {
+  const sent: string[] = []
+  const toasts: string[] = []
+  const files: Record<string, string> = {}
+  if (w.pane) files[STATE] = JSON.stringify({ project: '/p/hat', title: 'כובע', views: null, updated_at: 't1', ...w.pane })
+  if (w.views) {
+    files[VIEWS] = JSON.stringify({ title: 'כובע', size_mm: [1, 2, 3], parts: [], views: {
+      '000': 'view-000.svg', '045': 'view-045.svg', '090': 'view-090.svg', '135': 'view-135.svg',
+      '180': 'view-180.svg', '225': 'view-225.svg', '270': 'view-270.svg', '315': 'view-315.svg', top: 'view-top.svg' } })
+    for (const k of ['000', '045', '090', '135', '180', '225', '270', '315', 'top'])
+      files[`/p/hat/preview/pane/view-${k}.svg`] = `<svg xmlns="http://www.w3.org/2000/svg"><title>${k}</title></svg>`
+  }
+  if (w.build) files[BUILD] = JSON.stringify(w.build)
+  on('fs.read', (_, e) => {
+    const text = files[e.path]
+    if (text === undefined) throw new Error(`no file ${e.path}`)
+    return { value: text }
+  })
+  on('process.run', (_, e) => {
+    const args = e.argv.slice(e.argv.indexOf('3dp') + 1).join(' ')
+    const outputs = args === 'pane where' ? { path: STATE } : args === 'status' ? (w.status ?? READY) : {}
+    return { value: { exitCode: 0, stdout: JSON.stringify({ ok: true, outputs }), stderr: '',
+                      isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('command.register', () => ({ value: { command: 'print-pane' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.toast', (_, e) => { toasts.push(String(e.text)); return { value: undefined } })
+  on('prompt.submit', (_, e) => { sent.push(e.text); return { text: e.text } })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  return { sent, toasts }
+}
+
+/** Runs /print-pane as the person would. */
+function runCommand($: Engine) {
+  return $.command.run({ command: 'print-pane', args: '', origin: { kind: 'composer' },
+                         presentation: { isFullscreen: false, columns: 80 } } as never)
+}
+
+async function open($: Engine, surface: 'vscode' | 'desktop' = 'vscode') {
+  await $.session.start({ cwd: '/', surface, isInteractive: true })
+  await runCommand($)
+  return $.ui.mount({ ...PANE, surface })
+}
+
+test('stage tracker highlights the stage', async ($, on) => {
+  world(on, { pane: { stage: 'slice' } })
+  const ui = await open($)
+  expect((await ui.find({ type: 'Text', text: 'חיתוך' }))?.props.inverse).toBe(true)
+  expect((await ui.find({ type: 'Text', text: 'גודל' }))?.props.inverse).not.toBe(true)
+  await ui.unmount()
+})
+
+test('printing status from the printer wins', async ($, on) => {
+  world(on, { pane: { stage: 'ready' }, status: PRINTING })
+  const ui = await open($)
+  expect((await ui.find({ type: 'Text', text: 'הדפסה' }))?.props.inverse).toBe(true)
+  expect((await ui.find({ type: 'Progress' }))?.props.value).toBe(0.41)
+  expect(await ui.find({ type: 'Text', text: /שכבה 30\/123/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('unreachable printer', async ($, on) => {
+  world(on, { pane: {}, status: { reachable: false, state: 'unknown', checked_at: 'x', reason: 'off' } })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Text', text: /המדפסת לא זמינה/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('no views', async ($, on) => {
+  world(on, { pane: {} })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Text', text: /אין עדיין תמונה של המודל/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('no project', async ($, on) => {
+  world(on, {})
+  const ui = await open($)
+  expect(await ui.find({ type: 'Text', text: /אין פרויקט פעיל/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('full 3D link', async ($, on) => {
+  world(on, { pane: { viewer_url: 'https://claude.ai/artifact/abc' } })
+  const ui = await open($)
+  const link = await ui.find({ type: 'Link' })
+  expect(link?.props.href).toBe('https://claude.ai/artifact/abc')
+  expect(link?.text).toBe('תלת-ממד מלא')
+  await ui.unmount()
+})
+
+test('rotate turns the model and stops auto-turn', async ($, on) => {
+  world(on, { pane: { views: VIEWS }, views: true })
+  const ui = await open($)
+  expect(String((await ui.find({ type: 'Svg', key: 'model' }))?.props.source)).toContain('<title>000</title>')
+  await ui.press({ key: 'rot-left' })
+  expect(String((await ui.find({ type: 'Svg', key: 'model' }))?.props.source)).toContain('<title>315</title>')
+  expect(await ui.find({ type: 'Button', key: 'turn' })).toBeDefined()
+  expect((await ui.find({ type: 'Button', key: 'turn' }))?.text).toContain('סובב')
+  await ui.unmount()
+})
+
+test('band only while printing', async ($, on) => {
+  on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  world(on, { pane: {}, status: PRINTING })
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await runCommand($)
+  const band = await $.ui.mount({ plugin: '3d-print', component: 'AbovePrompt', surface: 'vscode', props: {} } as never)
+  expect(await band.find({ type: 'Text', text: /41%/ })).toBeDefined()
+  await band.unmount()
+})
+
+test('toast on change only', async ($, on) => {
+  const w = world(on, { pane: {}, status: READY })
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await runCommand($)
+  expect(w.toasts).toHaveLength(0)
+})
+
+test('logic', () => {
+  expect(formatMinutes(540)).toBe('9 דק׳')
+  expect(formatMinutes(4200)).toBe('שעה ו-10 דק׳')
+  expect(formatMinutes(7200)).toBe('שעתיים')
+  const now = new Date(2026, 11, 2, 14, 0, 0).getTime()
+  expect(endsAt(now, 540)).toBe('14:09')
+  expect(stageOf(null, null)).toBe('idea')
+  expect(printMessage('/p/hat', ['#FFFFFF', '#C0392B'], [1, 3])).toBe(
+    'הדפס (מחלונית ההדפסה): צבע 1 (#FFFFFF) ← חריץ 1, צבע 2 (#C0392B) ← חריץ 3. המשטח ריק ונקי.\n' +
+    'print-pane: {"action":"print","project":"/p/hat","mapping":[{"tool":0,"slot":1},{"tool":1,"slot":3}],"plate_clear":true}')
+})
+
+// ---------- talking back to Claude (Task 5) ----------
+
+const BUILD_JSON = { seconds: 540, total_g: 38, colours: ['#FFFFFF', '#161616'],
+                     mapping: [{ tool: 0, slot: 1 }, { tool: 1, slot: 2 }] }
+const READY_PANE = { stage: 'ready', build: BUILD }
+
+test('ready card shows time, grams and one choice per colour', async ($, on) => {
+  world(on, { pane: READY_PANE, build: BUILD_JSON })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Text', text: /9 דק׳.*38 ג׳/ })).toBeDefined()
+  expect((await ui.find({ type: 'Select', key: 'slot-0' }))?.props.value).toBe('1')
+  expect((await ui.find({ type: 'Select', key: 'slot-1' }))?.props.value).toBe('2')
+  await ui.unmount()
+})
+
+test('print needs the plate toggle', async ($, on) => {
+  const w = world(on, { pane: READY_PANE, build: BUILD_JSON })
+  const ui = await open($)
+  await ui.press({ key: 'print' })
+  expect(w.sent).toHaveLength(0)
+  expect(w.toasts).toContain('סמן קודם שהמשטח ריק ונקי')
+  await ui.unmount()
+})
+
+test('print sends once, with the chosen slots', async ($, on) => {
+  const w = world(on, { pane: READY_PANE, build: BUILD_JSON })
+  const ui = await open($)
+  await ui.select({ key: 'slot-1', value: '4' })
+  await ui.press({ key: 'plate' })
+  await ui.press({ key: 'print' })
+  expect(w.sent).toEqual([printMessage('/p/hat', ['#FFFFFF', '#161616'], [1, 4])])
+  expect(await ui.find({ type: 'Text', text: /נשלח ל-Claude/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'print' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an empty slot is refused', async ($, on) => {
+  const w = world(on, { pane: READY_PANE, build: BUILD_JSON })
+  const ui = await open($)
+  await ui.select({ key: 'slot-0', value: '3' })
+  await ui.press({ key: 'plate' })
+  await ui.press({ key: 'print' })
+  expect(w.sent).toHaveLength(0)
+  expect(w.toasts).toContain('חריץ 3 ריק')
+  await ui.unmount()
+})
+
+test('fix button sends the error to Claude', async ($, on) => {
+  const w = world(on, { pane: {}, status: { ...READY, state: 'error', error: 'E0103' } })
+  const ui = await open($)
+  await ui.press({ key: 'fix' })
+  expect(w.sent[0]).toContain('print-pane: {"action":"fix","error":"E0103"}')
+  await ui.unmount()
+})
+
+test('todo reply button sends its text', async ($, on) => {
+  const w = world(on, { pane: { todo: { who: 'user', text: 'הורד את ההדפסה מהמשטח', reply: 'הורדתי את ההדפסה מהמשטח' } } })
+  const ui = await open($)
+  await ui.press({ key: 'reply' })
+  expect(w.sent).toEqual(['הורדתי את ההדפסה מהמשטח'])
+  await ui.unmount()
+})

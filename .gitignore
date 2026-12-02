@@ -8,3 +8,6 @@ __pycache__/
 *.gcode.3mf
 toolkit/tests/_tmp/
 .DS_Store
+
+# Written by Claude Code when it loads the hooks module
+.claude-plugin/types/

@@ -1,0 +1,211 @@
+// The 3d-print plugin's hooks module: the "הדפסה" pane beside the chat, a band above the
+// prompt while printing, and toasts on state changes.
+//
+// It never commands the printer. It reads two things through the toolkit (`3dp pane where`,
+// `3dp status`) and the files the skills write (pane.json, views.json, build.json), and it
+// talks back to Claude only by submitting a chat message ($.prompt.submit), which Claude
+// handles like a typed one, with its own checks.
+
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Build, PaneFile, PrinterStatus, Snapshot, Views } from '../types'
+import { drawPane, drawWidget } from './draw'
+import type { Actions, ViewModel } from './draw'
+import { bandText, fixMessage, isRunning, nextView, printBlocker, printMessage, toastFor } from './logic'
+
+type $T = EngineInterface
+
+const PANE = 'print'
+const TITLE = 'הדפסה'
+const PANE_POLL_MS = 3000
+const TURN_MS = 2500
+const STATUS_ACTIVE_MS = 10_000
+const STATUS_IDLE_MS = 60_000
+
+const EMPTY: Snapshot = { pane: null, status: null, statusAt: 0, views: null, build: null }
+const snap = atom({ plugin: '3d-print', key: 'snap' } as const, EMPTY)
+const viewKey = atom({ plugin: '3d-print', key: 'viewKey' } as const, '000')
+const autoTurn = atom({ plugin: '3d-print', key: 'autoTurn' } as const, true)
+const plateClear = atom({ plugin: '3d-print', key: 'plateClear' } as const, false)
+const mapping = atom({ plugin: '3d-print', key: 'mapping' } as const, [] as number[])
+const sentFor = atom({ plugin: '3d-print', key: 'sentFor' } as const, null as string | null)
+
+// Per load: the state file's path, the SVG cache, and timer bookkeeping.
+let statePath: string | null = null
+let paneOpened = false
+let lastStatusAt = 0
+let busy = false
+const svgCache = new Map<string, string>()
+
+async function toolkit($: $T, args: string[]): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await $.process.run(
+      ['uv', 'run', '--quiet', '--project', `${$.plugin.root}/toolkit`, '3dp', ...args], { timeoutMs: 20_000 })
+    const env = JSON.parse(r.stdout) as { ok?: boolean; outputs?: Record<string, unknown> }
+    return env.ok ? env.outputs ?? null : null
+  } catch {
+    return null
+  }
+}
+
+async function readJson<T>($: $T, path: string | null | undefined): Promise<T | null> {
+  if (!path) return null
+  try {
+    return JSON.parse(await $.fs.read(path)) as T
+  } catch {
+    return null
+  }
+}
+
+function dirOf(path: string): string {
+  return path.slice(0, path.lastIndexOf('/'))
+}
+
+/** Re-reads pane.json; true when the project or stage changed (time to show the pane). */
+async function loadPane($: $T): Promise<boolean> {
+  if (!statePath) statePath = ((await toolkit($, ['pane', 'where']))?.path as string | undefined) ?? null
+  const pane = await readJson<PaneFile>($, statePath)
+  const prev = (await read($, snap)).pane
+  if (pane?.updated_at === prev?.updated_at && pane?.project === prev?.project) return false
+  const views = await readJson<Views>($, pane?.views)
+  const build = await readJson<Build>($, pane?.build)
+  await update($, snap, s => ({ ...s, pane, views, build }))
+  if (build?.mapping?.length) await update($, mapping, () => build.mapping!.map(m => m.slot))
+  if (pane?.project !== prev?.project) await update($, viewKey, () => '000')
+  return !!pane && (pane.project !== prev?.project || pane.stage !== prev?.stage)
+}
+
+async function loadStatus($: $T): Promise<void> {
+  lastStatusAt = await $.clock.now()
+  const status = (await toolkit($, ['status'])) as PrinterStatus | null
+  if (!status) return // keep the last values; their age shows they are stale
+  const prev = (await read($, snap)).status
+  const message = toastFor(prev, status)
+  if (message) $.ui.toast(message)
+  const at = await $.clock.now()
+  await update($, snap, s => ({ ...s, status, statusAt: at }))
+}
+
+async function openPane($: $T): Promise<void> {
+  paneOpened = true
+  await $.ui.open({ id: PANE, title: TITLE })
+}
+
+async function tick($: $T): Promise<void> {
+  if (busy) return
+  busy = true
+  try {
+    if (await loadPane($)) await openPane($)
+    const s = await read($, snap)
+    const period = isRunning(s.status) ? STATUS_ACTIVE_MS : STATUS_IDLE_MS
+    if ((paneOpened || isRunning(s.status)) && (await $.clock.now()) - lastStatusAt >= period) await loadStatus($)
+  } finally {
+    busy = false
+  }
+}
+
+async function svgFor($: $T, s: Snapshot, key: string): Promise<string | null> {
+  const file = s.views?.views[key]
+  if (!file || !s.pane?.views) return null
+  const path = `${dirOf(s.pane.views)}/${file}`
+  const cacheKey = `${path}@${s.pane.updated_at}`
+  if (!svgCache.has(cacheKey)) {
+    try {
+      svgCache.set(cacheKey, await $.fs.read(path))
+    } catch {
+      return null
+    }
+  }
+  return svgCache.get(cacheKey) ?? null
+}
+
+function actions($: $T): Actions {
+  const stopTurn = () => update($, autoTurn, () => false)
+  return {
+    rotate: dir => {
+      void stopTurn()
+      void update($, viewKey, k => nextView(k, dir))
+    },
+    top: () => {
+      void stopTurn()
+      void update($, viewKey, () => 'top')
+    },
+    toggleTurn: () => void update($, autoTurn, on => !on),
+    togglePlate: () => void update($, plateClear, on => !on),
+    chooseSlot: (tool, slot) => void update($, mapping, m => m.map((v, i) => (i === tool ? slot : v))),
+    print: () => void sendPrint($),
+    fix: error => void $.prompt.submit({ text: fixMessage(error) }),
+    reply: text => void $.prompt.submit({ text }),
+  }
+}
+
+async function sendPrint($: $T): Promise<void> {
+  const s = await read($, snap)
+  const pane = s.pane
+  if (!pane || !s.build?.colours?.length) return
+  if ((await read($, sentFor)) === pane.updated_at) return
+  const chosen = await read($, mapping)
+  const blocker = printBlocker(await read($, plateClear), chosen, s.status?.slots ?? [])
+  if (blocker) {
+    $.ui.toast(blocker)
+    return
+  }
+  await update($, sentFor, () => pane.updated_at)
+  await $.prompt.submit({ text: printMessage(pane.project, s.build.colours, chosen) })
+}
+
+async function model($: $T): Promise<ViewModel> {
+  const s = await read($, snap)
+  const key = await read($, viewKey)
+  const now = await $.clock.now()
+  return {
+    pane: s.pane,
+    status: s.status,
+    statusAgeS: s.statusAt ? Math.max(0, Math.round((now - s.statusAt) / 1000)) : null,
+    views: s.views,
+    build: s.build,
+    svg: await svgFor($, s, key),
+    viewKey: key,
+    autoTurn: await read($, autoTurn),
+    plateClear: await read($, plateClear),
+    mapping: await read($, mapping),
+    sent: !!s.pane && (await read($, sentFor)) === s.pane.updated_at,
+    nowMs: now,
+  }
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({ name: 'print-pane', description: 'Open the print pane (הדפסה): status, model and Print' })
+    $.clock.every(PANE_POLL_MS, () => void tick($))
+    $.clock.every(TURN_MS, () => {
+      void (async () => {
+        const s = await read($, snap)
+        if (paneOpened && s.views && (await read($, autoTurn))) await update($, viewKey, k => nextView(k, 1))
+      })()
+    })
+    return next(e)
+  })
+
+  on('command.run', { command: 'print-pane' }, async $ => {
+    await loadPane($)
+    await openPane($)
+    await loadStatus($)
+    return { text: 'חלונית ההדפסה פתוחה.' }
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const el = $.ui.resolve(e)
+    const m = await model($)
+    return e.props.placement === 'widget' ? drawWidget(el, m, actions($)) : drawPane(el, m, actions($))
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const s = await read($, snap)
+    const text = bandText(s.pane, s.status)
+    if (!text) return next(e)
+    const { Text } = $.ui.resolve(e)
+    return <Text dir="rtl">{text}</Text>
+  })
+}
