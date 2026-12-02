@@ -46,7 +46,6 @@ type World = {
 function world(on: On, w: World) {
   const clock = mock.clock(on, { now: new Date(2026, 11, 2, 14, 0, 0).getTime() })
   const opened: string[] = []
-  const openRows: (number | undefined)[] = []
   const sent: string[] = []
   const toasts: string[] = []
   const files: Record<string, string> = {}
@@ -79,11 +78,11 @@ function world(on: On, w: World) {
                       isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('command.register', () => ({ value: { command: 'print-pane' } }))
-  on('ui.open', (_, e) => { opened.push(String(e.id)); openRows.push(e.rows); return { value: { isPlaced: true } } })
+  on('ui.open', (_, e) => { opened.push(String(e.id)); return { value: { isPlaced: true } } })
   on('ui.toast', (_, e) => { toasts.push(String(e.text)); return { value: undefined } })
   on('prompt.submit', (_, e) => { sent.push(e.text); return { text: e.text } })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  return { sent, toasts, opened, openRows, files, clock, runs }
+  return { sent, toasts, opened, files, clock, runs }
 }
 
 /** Runs /print-pane as the person would. */
@@ -123,13 +122,6 @@ test('unreachable printer', async ($, on) => {
   await ui.unmount()
 })
 
-test('no views', async ($, on) => {
-  world(on, { pane: {} })
-  const ui = await open($)
-  expect(await ui.find({ type: 'Text', text: /אין עדיין תמונה של המודל/ })).toBeDefined()
-  await ui.unmount()
-})
-
 test('no project', async ($, on) => {
   world(on, {})
   const ui = await open($)
@@ -137,29 +129,21 @@ test('no project', async ($, on) => {
   await ui.unmount()
 })
 
-test('full 3D opens the viewer in the browser, styled like the OrcaSlicer button', async ($, on) => {
+test('the model section is just the two open buttons: full 3D in the browser and OrcaSlicer', async ($, on) => {
   const w = world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
                         views: true, build: BUILD_JSON })
   const ui = await open($)
   const full = await ui.find({ type: 'Button', key: 'open-3d' })
   const orca = await ui.find({ type: 'Button', key: 'open-slicer' })
   expect(full?.text).toContain('תלת-ממד')
+  expect(orca?.text).toContain('OrcaSlicer')
   expect(full?.props.variant).toBe(orca?.props.variant)
+  // No picture, view buttons, arrows or turning are drawn.
+  expect((await ui.findAll({ type: 'Svg' })).some(x => String(x.props.alt).includes('תמונה'))).toBe(false)
+  for (const key of ['view-000', 'rot-left', 'turn', 'toggle-model'])
+    expect(await ui.find({ type: 'Button', key }), key).toBeUndefined()
   await ui.press({ key: 'open-3d' })
   expect(w.runs).toContainEqual(['open', 'https://claude.ai/artifact/abc'])
-  await ui.unmount()
-})
-
-test('rotate turns the model and stops auto-turn', async ($, on) => {
-  world(on, { pane: { views: VIEWS }, views: true })
-  const ui = await open($)
-  // An Svg keeps no key, so find the model picture by its alt text.
-  const picture = async () => (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
-  expect(String((await picture())?.props.source)).toContain('<title>045</title>')
-  await ui.press({ key: 'rot-left' })
-  expect(String((await picture())?.props.source)).toContain('<title>000</title>')
-  expect(await ui.find({ type: 'Button', key: 'turn' })).toBeDefined()
-  expect((await ui.find({ type: 'Button', key: 'turn' }))?.text).toContain('סובב')
   await ui.unmount()
 })
 
@@ -307,21 +291,6 @@ test('pops up when the printer finishes, and not on a plain refresh', async ($, 
   expect(w.opened).toHaveLength(2)
 })
 
-test('the pane asks for two thirds of the surface once it knows its height', async ($, on) => {
-  const w = world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
-  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
-  await runCommand($)
-  expect(w.openRows.at(-1)).toBe(40)
-  const ui = await $.ui.mount({ ...PANE, surface: 'vscode', viewport: { columns: 80, rows: 90 },
-                                props: { ...PANE.props, placement: 'inline' } } as never)
-  await ui.drawn()
-  expect(w.openRows.at(-1)).toBe(60)
-  const asked = w.openRows.length
-  await ui.drawn()
-  expect(w.openRows).toHaveLength(asked) // the same height is not asked again
-  await ui.unmount()
-})
-
 test('the colour pickers show a swatch and the colour by name, once', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD }, views: true, build: BUILD_JSON })
   const ui = await open($)
@@ -352,35 +321,30 @@ test('pops up on a printer error even when the pane was never opened by hand', a
 type Finder = { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown> }[]> }
 const svgByAlt = async (ui: Finder, start: string) =>
   (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith(start))
-const modelPicture = async (ui: Finder) =>
-  (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
 
-test('model and slots collapse and expand by hand', async ($, on) => {
-  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
+test('the slots collapse and expand by hand', async ($, on) => {
+  world(on, { pane: { stage: 'ready' } })
   const ui = await open($)
-  expect(await modelPicture(ui)).toBeDefined()
   expect(await svgByAlt(ui, 'חריצי הפילמנט')).toBeDefined()
-  await ui.press({ key: 'toggle-model' })
   await ui.press({ key: 'toggle-slots' })
-  expect(await modelPicture(ui)).toBeUndefined()
   expect(await svgByAlt(ui, 'חריצי הפילמנט')).toBeUndefined()
-  await ui.press({ key: 'toggle-model' })
-  expect(await modelPicture(ui)).toBeDefined()
+  await ui.press({ key: 'toggle-slots' })
+  expect(await svgByAlt(ui, 'חריצי הפילמנט')).toBeDefined()
   await ui.unmount()
 })
 
-test('model and slots collapse when printing starts, can be opened, and reopen when it ends', async ($, on) => {
-  const cfg: World = { pane: { stage: 'ready', views: VIEWS }, views: true, status: READY }
+test('the slots collapse when printing starts, can be opened, and reopen when it ends', async ($, on) => {
+  const cfg: World = { pane: { stage: 'ready' }, status: READY }
   const w = world(on, cfg)
   const ui = await open($)
-  expect(await modelPicture(ui), 'check 1').toBeDefined()
+  expect(await svgByAlt(ui, 'חריצי הפילמנט'), 'check 1').toBeDefined()
   cfg.status = PRINTING
   await w.clock.advance(61_000)
-  expect(await modelPicture(ui), 'check 2').toBeUndefined()
   expect(await svgByAlt(ui, 'חריצי הפילמנט'), 'check 3').toBeUndefined()
-  await ui.press({ key: 'toggle-model' })
+  await ui.press({ key: 'toggle-slots' })
   await w.clock.advance(11_000)
-  expect(await modelPicture(ui), 'check 4').toBeDefined()
+  expect(await svgByAlt(ui, 'חריצי הפילמנט'), 'check 4').toBeDefined()
+  await ui.press({ key: 'toggle-slots' })
   cfg.status = { ...READY, state: 'completed' }
   // Polls run every 10 s while printing, on 3 s ticks: allow one full period plus a tick.
   await w.clock.advance(15_000)
@@ -388,25 +352,12 @@ test('model and slots collapse when printing starts, can be opened, and reopen w
   await ui.unmount()
 })
 
-// ---------- design B: cards, views, spools, summaries, slicer ----------
+// ---------- cards, spools, summaries, slicer ----------
 
-test('the view chips include the view from below', async ($, on) => {
-  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
-  const ui = await open($)
-  await ui.press({ key: 'view-bottom' })
-  expect(String((await modelPicture(ui))?.props.source)).toContain('<title>bottom</title>')
-  await ui.press({ key: 'view-000' })
-  expect(String((await modelPicture(ui))?.props.source)).toContain('<title>000</title>')
-  await ui.unmount()
-})
-
-test('folded cards keep a summary in their header', async ($, on) => {
+test('the folded slots card keeps a summary in its header', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD }, views: true, build: BUILD_JSON })
   const ui = await open($)
-  await ui.press({ key: 'toggle-model' })
   await ui.press({ key: 'toggle-slots' })
-  expect(await ui.find({ type: 'Text', text: /138 × 66 × 24 מ״מ/ })).toBeDefined()
-  expect(await svgByAlt(ui, 'תמונה קטנה של')).toBeDefined()
   expect(String((await svgByAlt(ui, 'צבעי ההדפסה'))?.props.alt)).toContain('חריץ 1')
   await ui.unmount()
 })
@@ -467,12 +418,9 @@ test('cards hold their content on the right, and header rows run right to left',
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } },
               views: true, build: BUILD_JSON })
   const ui = await open($)
-  for (const key of ['todo', 'ready', 'model-body', 'slots'])
+  for (const key of ['todo', 'ready', 'slots'])
     expect((await ui.find({ type: 'Box', key }))?.props.alignItems, key).toBe('flex-end')
-  // The model card stretches its rows; each row runs right to left.
-  for (const key of ['model-head', 'model-tools', 'model-foot'])
-    expect((await ui.find({ type: 'Box', key }))?.props.flexDirection, key).toBe('row-reverse')
-  for (const key of ['model-head', 'slots-head'])
+  for (const key of ['model-open', 'slots-head'])
     expect((await ui.find({ type: 'Box', key }))?.props.flexDirection, key).toBe('row-reverse')
   await ui.unmount()
 })
@@ -488,63 +436,4 @@ test('the folded slots header shows the grams of each used filament, with larger
   await ui.unmount()
 })
 
-// ---------- design A: studio, controls float over the picture ----------
 
-test('the studio stage: views as a segmented control and turning above the picture, arrows and open buttons below', async ($, on) => {
-  world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
-              views: true, build: BUILD_JSON })
-  const ui = await open($)
-  type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
-  const parentOf = (n: unknown, key: string, parent?: Node): Node | undefined => {
-    if (!n || typeof n !== 'object') return undefined
-    const node = n as Node
-    if (node.props?.key === key) return parent
-    for (const c of node.children ?? []) { const hit = parentOf(c, key, node); if (hit) return hit }
-    return undefined
-  }
-  const tree = await ui.drawn()
-  for (const button of ['view-000', 'rot-left', 'turn', 'open-3d', 'open-slicer']) {
-    const box = parentOf(tree, button)
-    expect(box?.props?.position, button).toBeUndefined()
-    expect(box?.props?.flexDirection, button).toBe('row-reverse')
-  }
-  expect(parentOf(tree, 'view-000')?.props?.key).toBe('model-views')
-  expect(parentOf(tree, 'turn')?.props?.key).toBe('model-tools')
-  expect(parentOf(tree, 'rot-left')?.props?.key).toBe('model-arrows')
-  expect(parentOf(tree, 'open-3d')?.props?.key).toBe('model-open')
-  // The current view is filled; the other views and every other control are quiet (outlined).
-  for (const b of ['view-000', 'view-top', 'turn', 'rot-left', 'open-3d', 'open-slicer'])
-    expect((await ui.find({ type: 'Button', key: b }))?.props.dimColor, b).toBe(true)
-  await ui.unmount()
-})
-
-test('inline above the prompt the picture is small and the pane says how to get the tall seat', async ($, on) => {
-  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
-  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
-  await runCommand($)
-  const inline = await $.ui.mount({ ...PANE, surface: 'vscode', props: { ...PANE.props, placement: 'inline' } } as never)
-  const small = (await inline.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
-  expect(small?.props.width).toBe(150)
-  expect(await inline.find({ type: 'Text', text: /800 פיקסלים/ })).toBeTruthy()
-  await inline.unmount()
-  const docked = await $.ui.mount({ ...PANE, surface: 'vscode' })
-  const big = (await docked.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
-  expect(big?.props.width).toBeGreaterThan(300) // 60 columns of about 7.5 px, less the padding
-  expect(await docked.find({ type: 'Text', text: /800 פיקסלים/ })).toBeFalsy()
-  await docked.unmount()
-})
-
-test('the current view is marked, also when turning with the arrows', async ($, on) => {
-  world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
-  const ui = await open($)
-  const marked = async () => (await ui.findAll({ type: 'Button' }))
-    .filter(b => String(b.key).startsWith('view-') && !b.props.dimColor).map(b => `${b.key}:${b.text}`)
-  expect(await marked()).toEqual(['view-045:זווית'])
-  await ui.press({ key: 'rot-left' })
-  expect(await marked()).toEqual(['view-000:חזית'])
-  await ui.press({ key: 'rot-left' })
-  expect(await marked()).toEqual(['view-045:זווית · 315°'])
-  await ui.press({ key: 'view-bottom' })
-  expect(await marked()).toEqual(['view-bottom:למטה'])
-  await ui.unmount()
-})

@@ -3,9 +3,9 @@
 
 import type { ElementTable } from 'claude-code'
 
-import type { Build, Collapsed, PaneFile, PrinterStatus, Views } from '../types'
+import type { Build, Collapsed, PaneFile, PrinterStatus } from '../types'
 import {
-  STAGE_LABELS, STAGES, STATE_LABELS, VIEW_CHIPS, chipFor, dotsSvg, endsAt, formatMinutes, isRunning, percent, sizeLabel,
+  STAGE_LABELS, STAGES, STATE_LABELS, dotsSvg, endsAt, formatMinutes, isRunning, percent,
   colourName, slotLabel, slotUse, slotsAlt, spoolsSvg, stageOf, swatchSvg, todoOf,
 } from './logic'
 
@@ -13,30 +13,19 @@ export type ViewModel = {
   pane: PaneFile | null
   status: PrinterStatus | null
   statusAgeS: number | null
-  views: Views | null
   build: Build | null
-  svg: string | null
-  viewKey: string
-  autoTurn: boolean
   plateClear: boolean
   mapping: number[]
   sent: boolean
   collapsed: Collapsed
   slicerChanged: boolean
   nowMs: number
-  /** Seated inline above the prompt (12 lines in the editor) rather than docked beside the chat. */
-  compact?: boolean
-  /** Cells across the pane's body, as the surface measured. */
-  bodyColumns?: number
 }
 
 export type Actions = {
-  rotate: (dir: 1 | -1) => void
-  setView: (key: string) => void
   openSlicer: () => void
   open3d: () => void
   useSlicer: () => void
-  toggleTurn: () => void
   togglePlate: () => void
   chooseSlot: (tool: number, slot: number) => void
   print: () => void
@@ -85,61 +74,17 @@ function stages(el: ElementTable, m: ViewModel) {
   )
 }
 
-/** The picture's side in CSS pixels: the pane's width (cells of about 7.5 px, less the cards' padding), at most
- *  the 400 px it was drawn at; inline above the prompt (12 lines) small enough that the stage shows whole. */
-function pictureSize(m: ViewModel): number {
-  if (m.compact) return 150
-  return Math.max(160, Math.min(400, Math.round((m.bodyColumns ?? 52) * 7.5) - 60))
-}
-
-/** The model card, as the studio design within what the editor draws (no overlay, no hover): a dark stage with
- *  the views as a segmented control (the current one filled, the rest quiet) and the turn toggle above the
- *  picture, ◀ ▶ and the open buttons under it, right to left. */
-function model(el: ElementTable, m: ViewModel, act: Actions) {
-  const { Box, Text, Button } = el
-  const Svg = 'Svg' in el ? el.Svg : undefined
-  const title = m.views?.title ?? m.pane?.title ?? ''
-  const size = sizeLabel(m.views?.size_mm)
-  const folded = m.collapsed.model
-  const chip = chipFor(m.viewKey)
+/** The model's two ways out: the full 3D viewer in the browser and the project in OrcaSlicer. The pane draws
+ *  no picture of its own (the editor's pane could not show one well). */
+function openLinks(el: ElementTable, m: ViewModel, act: Actions) {
+  const { Box, Button } = el
+  const viewer = !!m.pane?.viewer_url
+  const slicer = !!m.build?.project
+  if (!viewer && !slicer) return null
   return (
-    <Box key="model-box" flexDirection="column" alignItems="stretch" gap={1}>
-      <Box key="model-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
-        <Button key="toggle-model" plain dimColor label={`${folded ? '◂' : '▾'} המודל`} onPress={() => act.toggleSection('model')} />
-        {folded && m.svg && Svg ? <Svg key="model-thumb" source={m.svg} alt={`תמונה קטנה של ${title}`} width={24} height={24} /> : null}
-        {size ? <Text dir={RTL} dimColor>{size}</Text> : null}
-      </Box>
-      {folded ? null : (
-        <Box key="model-body" flexDirection="column" alignItems="flex-end" gap={1}>
-          {m.svg && Svg ? (
-            <Box key="model-stage" flexDirection="column" alignItems="stretch" gap={1} borderStyle="round" padding={1}
-                 backgroundColor="#262626">
-              <Box key="model-tools" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
-                <Box key="model-views" flexDirection="row-reverse" flexWrap="nowrap" gap={0}>
-                  {VIEW_CHIPS.map(([k, label]) => (
-                    <Button key={`view-${k}`} label={k === chip.key ? chip.label : label}
-                            dimColor={k !== chip.key} onPress={() => act.setView(k)} />
-                  ))}
-                </Box>
-                <Button key="turn" dimColor label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
-              </Box>
-              <Box key="model-picture" flexDirection="row" justifyContent="center">
-                <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={pictureSize(m)} height={pictureSize(m)} />
-              </Box>
-              <Box key="model-foot" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
-                <Box key="model-arrows" flexDirection="row-reverse" flexWrap="nowrap" gap={1}>
-                  <Button key="rot-right" label="▶" dimColor onPress={() => act.rotate(1)} />
-                  <Button key="rot-left" label="◀" dimColor onPress={() => act.rotate(-1)} />
-                </Box>
-                <Box key="model-open" flexDirection="row-reverse" flexWrap="nowrap" gap={1}>
-                  {m.pane?.viewer_url ? <Button key="open-3d" label="⤢ תלת-ממד" dimColor onPress={act.open3d} /> : null}
-                  {m.build?.project ? <Button key="open-slicer" label="↗ OrcaSlicer" dimColor onPress={act.openSlicer} /> : null}
-                </Box>
-              </Box>
-            </Box>
-          ) : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
-        </Box>
-      )}
+    <Box key="model-open" flexDirection="row-reverse" gap={1}>
+      {viewer ? <Button key="open-3d" label="⤢ תלת-ממד" onPress={act.open3d} /> : null}
+      {slicer ? <Button key="open-slicer" label="↗ OrcaSlicer" onPress={act.openSlicer} /> : null}
     </Box>
   )
 }
@@ -247,14 +192,11 @@ export function drawPane(el: ElementTable, m: ViewModel, act: Actions) {
   return (
     <Box flexDirection="column" gap={1}>
       <Text dir={RTL} bold size="heading">{m.pane.title}</Text>
-      {m.compact
-        ? <Text key="narrow" dir={RTL} dimColor>החלונית קטנה כי חלון Claude צר. הרחב אותו (800 פיקסלים ומעלה) והיא תעבור לצד הצ׳אט, בגובה מלא.</Text>
-        : null}
       {todoCard(el, m, act)}
       {slicerNotice(el, m, act)}
       {stages(el, m)}
       {readyCard(el, m, act)}
-      {model(el, m, act)}
+      {openLinks(el, m, act)}
       {slotsBox(el, m, act)}
       {statusBox(el, m)}
       {ageLine(el, m)}

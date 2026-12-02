@@ -170,3 +170,7 @@ Colours, spacing and shade levels; the exact triangle budget; the Desktop widget
 - **Height:** where the pane sits is the VS Code extension's choice, read from its webview (2.1.334): a Claude panel at least 800 px wide docks the pane beside the chat at full height, resizable by dragging; a narrower panel seats it inline above the prompt at a fixed 12 lines (`max-height: 12lh`), ignoring the `rows` asked. So inline the pane draws compact (a 160 px picture) and says to widen the Claude panel; docked, the picture fills the pane's width. On the terminal the pane still asks two thirds of the rows (`paneRows`).
 - **Colour pickers:** each colour of the print is a row: a swatch of the filament in the chosen slot (a dashed ring when the slot is empty), then a picker whose options read "חריץ 2 · PLA · ירוק". Colours are named (nearest of a short list of spool colours), never shown as hex codes, and the picker has no label, so nothing is said twice.
 
+### The picture is removed (2026-12-02)
+
+After four rounds the in-pane viewer (pictures, views, turning, a studio stage) still did not look good or fit in the VS Code pane, so the user chose to drop it. The model section is now only the two buttons, **⤢ תלת-ממד** (the full viewer in the browser) and **↗ OrcaSlicer**. The pane no longer reads `views.json` or the view SVGs, has no auto-turn timer, and no longer asks for a height (VS Code ignores it). The sections above about pictures, views and the studio stage describe what was removed.
+

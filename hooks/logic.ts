@@ -25,9 +25,6 @@ export const STATE_LABELS: Record<string, string> = {
   unknown: 'לא ידוע',
 }
 
-/** The eight around-views, in turning order. */
-export const VIEW_KEYS = ['000', '045', '090', '135', '180', '225', '270', '315'] as const
-
 const RUNNING = new Set(['printing', 'paused'])
 
 export function isRunning(status: PrinterStatus | null): boolean {
@@ -38,13 +35,6 @@ export function isRunning(status: PrinterStatus | null): boolean {
 export function stageOf(pane: PaneFile | null, status: PrinterStatus | null): Stage {
   if (isRunning(status)) return 'printing'
   return pane?.stage ?? 'idea'
-}
-
-/** The next around-view; from the top view, the turn starts at the front. */
-export function nextView(key: string, dir: 1 | -1): string {
-  const i = (VIEW_KEYS as readonly string[]).indexOf(key)
-  if (i < 0) return dir > 0 ? VIEW_KEYS[1] : VIEW_KEYS[7]
-  return VIEW_KEYS[(i + dir + VIEW_KEYS.length) % VIEW_KEYS.length] as string
 }
 
 export function formatMinutes(seconds: number): string {
@@ -162,16 +152,6 @@ export function printBlocker(plateClear: boolean, mapping: readonly number[], sl
   return undefined
 }
 
-/** The view buttons under the model picture, in the order drawn. */
-export const VIEW_CHIPS: readonly (readonly [string, string])[] = [
-  ['000', 'חזית'], ['045', 'זווית'], ['top', 'למעלה'], ['bottom', 'למטה'],
-]
-
-/** "138 × 66 × 24 מ״מ" from the model's size. */
-export function sizeLabel(size: readonly number[] | undefined): string {
-  return size && size.length === 3 ? `${size.map(n => Math.round(n)).join(' × ')} מ״מ` : ''
-}
-
 /** Grams this print needs from each slot: tool i goes to chosen[i] (else the build's slot). */
 export function slotUse(build: Build | null, chosen: readonly number[]): Map<number, number> {
   const use = new Map<number, number>()
@@ -235,15 +215,6 @@ export function dotsSvg(slots: readonly Slot[], use: Map<number, number>): { sou
   return { source, width: W, height: H }
 }
 
-/** Which view button shows the current view, and its label: any turn around the model other than the
- *  front marks "זווית", with the degrees when it is not the 45° default. */
-export function chipFor(viewKey: string): { key: string; label: string } {
-  if (viewKey === 'top' || viewKey === 'bottom' || viewKey === '000') {
-    const chip = VIEW_CHIPS.find(([k]) => k === viewKey)!
-    return { key: chip[0], label: chip[1] }
-  }
-  return { key: '045', label: viewKey === '045' ? 'זווית' : `זווית · ${Number(viewKey)}°` }
-}
 
 /** The colour picked for one of the print's colours, as a swatch: the filament in the chosen slot, or a
  *  dashed ring when that slot is empty or unknown. */
@@ -259,8 +230,3 @@ export function swatchSvg(colour: string | undefined): { source: string; size: n
   }
 }
 
-/** Body rows asked for while the pane sits above the prompt: two thirds of the surface, so the picture and
- *  the next card show without scrolling; before the first draw, a fixed guess. A height the person dragged wins. */
-export function paneRows(rows: number | undefined): number {
-  return rows ? Math.max(20, Math.floor((rows * 2) / 3)) : 40
-}

@@ -37,14 +37,6 @@ export type PrinterStatus = {
   active_slot?: number | null
 }
 
-/** preview/pane/views.json, written by `3dp preview`. */
-export type Views = {
-  title: string
-  size_mm: number[]
-  parts: { name: string; colour: string }[]
-  views: Record<string, string>
-}
-
 /** print/build.json, written by `3dp build`. */
 export type Build = {
   seconds?: number
@@ -63,7 +55,6 @@ export type Snapshot = {
   pane: PaneFile | null
   status: PrinterStatus | null
   statusAt: number
-  views: Views | null
   build: Build | null
   /** The build's OrcaSlicer project was saved after the build: the print file doesn't have those changes yet. */
   slicerChanged: boolean
@@ -73,8 +64,6 @@ declare module 'claude-code' {
   interface PluginState {
     '3d-print': {
       snap: Snapshot
-      viewKey: string
-      autoTurn: boolean
       plateClear: boolean
       mapping: number[]
       sentFor: string | null

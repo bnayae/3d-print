@@ -2,37 +2,34 @@
 // prompt while printing, and toasts on state changes.
 //
 // It never commands the printer. It reads two things through the toolkit (`3dp pane where`,
-// `3dp status`) and the files the skills write (pane.json, views.json, build.json), and it
+// `3dp status`) and the files the skills write (pane.json, build.json), and it
 // talks back to Claude only by submitting a chat message ($.prompt.submit), which Claude
 // handles like a typed one, with its own checks.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Build, PaneFile, PrinterStatus, Snapshot, Views } from '../types'
+import type { Build, PaneFile, PrinterStatus, Snapshot } from '../types'
 import { drawPane, drawWidget } from './draw'
 import type { Actions, ViewModel } from './draw'
-import { bandText, fixMessage, isRunning, nextView, paneRows, printBlocker, printMessage, stageOf, toastFor, useSlicerMessage } from './logic'
+import { bandText, fixMessage, isRunning, printBlocker, printMessage, stageOf, toastFor, useSlicerMessage } from './logic'
 
 type $T = EngineInterface
 
 const PANE = 'print'
 const TITLE = 'הדפסה'
 const PANE_POLL_MS = 3000
-const TURN_MS = 2500
 const STATUS_ACTIVE_MS = 10_000
 const STATUS_IDLE_MS = 60_000
 
-const EMPTY: Snapshot = { pane: null, status: null, statusAt: 0, views: null, build: null, slicerChanged: false }
+const EMPTY: Snapshot = { pane: null, status: null, statusAt: 0, build: null, slicerChanged: false }
 const snap = atom({ plugin: '3d-print', key: 'snap' } as const, EMPTY)
-const viewKey = atom({ plugin: '3d-print', key: 'viewKey' } as const, '045')
-const autoTurn = atom({ plugin: '3d-print', key: 'autoTurn' } as const, true)
 const plateClear = atom({ plugin: '3d-print', key: 'plateClear' } as const, false)
 const mapping = atom({ plugin: '3d-print', key: 'mapping' } as const, [] as number[])
 const sentFor = atom({ plugin: '3d-print', key: 'sentFor' } as const, null as string | null)
 const collapsed = atom({ plugin: '3d-print', key: 'collapsed' } as const, { model: false, slots: false })
 
-// Per load: the state file's path, the SVG cache, and timer bookkeeping.
+// Per load: the state file's path and timer bookkeeping.
 let statePath: string | null = null
 let whereTriedAt = -Infinity
 const WHERE_RETRY_MS = 60_000
@@ -40,7 +37,6 @@ let paneOpened = false
 let lastStatusAt = 0
 let busy = false
 let lastStage: string | null = null
-const svgCache = new Map<string, string>()
 
 async function toolkit($: $T, args: string[]): Promise<Record<string, unknown> | null> {
   try {
@@ -62,10 +58,6 @@ async function readJson<T>($: $T, path: string | null | undefined): Promise<T | 
   }
 }
 
-function dirOf(path: string): string {
-  return path.slice(0, path.lastIndexOf('/'))
-}
-
 /** Re-reads pane.json; true when it is worth showing the pane: a new project or stage, or the user's turn. */
 async function loadPane($: $T): Promise<boolean> {
   if (!statePath) {
@@ -79,12 +71,9 @@ async function loadPane($: $T): Promise<boolean> {
   const pane = await readJson<PaneFile>($, statePath)
   const prev = (await read($, snap)).pane
   if (pane?.updated_at === prev?.updated_at && pane?.project === prev?.project) return false
-  svgCache.clear() // pictures are re-read for the new state; old ones are dropped
-  const views = await readJson<Views>($, pane?.views)
   const build = await readJson<Build>($, pane?.build)
-  await update($, snap, s => ({ ...s, pane, views, build }))
+  await update($, snap, s => ({ ...s, pane, build }))
   if (build?.mapping?.length) await update($, mapping, () => build.mapping!.map(m => m.slot))
-  if (pane?.project !== prev?.project) await update($, viewKey, () => '045') // the angle is the hero shot
   if (!pane) return false
   const usersTurn = pane.todo?.who === 'user'
     && (prev?.todo?.who !== 'user' || prev?.todo?.text !== pane.todo.text)
@@ -114,14 +103,9 @@ async function autoCollapse($: $T): Promise<void> {
   lastStage = stage
 }
 
-/** Rows the surface measured (from the pane's last draw) and the rows last asked for. */
-let surfaceRows: number | undefined
-let askedRows: number | undefined
-
 async function openPane($: $T): Promise<void> {
   paneOpened = true
-  askedRows = paneRows(surfaceRows)
-  await $.ui.open({ id: PANE, title: TITLE, rows: askedRows })
+  await $.ui.open({ id: PANE, title: TITLE })
 }
 
 async function tick($: $T): Promise<void> {
@@ -141,32 +125,8 @@ async function tick($: $T): Promise<void> {
   }
 }
 
-async function svgFor($: $T, s: Snapshot, key: string): Promise<string | null> {
-  const file = s.views?.views[key]
-  if (!file || !s.pane?.views) return null
-  const path = `${dirOf(s.pane.views)}/${file}`
-  const cacheKey = `${path}@${s.pane.updated_at}`
-  if (!svgCache.has(cacheKey)) {
-    try {
-      svgCache.set(cacheKey, await $.fs.read(path))
-    } catch {
-      return null
-    }
-  }
-  return svgCache.get(cacheKey) ?? null
-}
-
 function actions($: $T): Actions {
-  const stopTurn = () => update($, autoTurn, () => false)
   return {
-    rotate: dir => {
-      void stopTurn()
-      void update($, viewKey, k => nextView(k, dir))
-    },
-    setView: key => {
-      void stopTurn()
-      void update($, viewKey, () => key)
-    },
     openSlicer: () => void openSlicer($),
     open3d: () => void (async () => {
       const url = (await read($, snap)).pane?.viewer_url
@@ -182,7 +142,6 @@ function actions($: $T): Actions {
       const s = await read($, snap)
       if (s.pane) await $.prompt.submit({ text: useSlicerMessage(s.pane.project) })
     })(),
-    toggleTurn: () => void update($, autoTurn, on => !on),
     togglePlate: () => void update($, plateClear, on => !on),
     chooseSlot: (tool, slot) => void update($, mapping, m => m.map((v, i) => (i === tool ? slot : v))),
     print: () => void sendPrint($),
@@ -247,17 +206,12 @@ async function sendPrint($: $T): Promise<void> {
 
 async function model($: $T): Promise<ViewModel> {
   const s = await read($, snap)
-  const key = await read($, viewKey)
   const now = await $.clock.now()
   return {
     pane: s.pane,
     status: s.status,
     statusAgeS: s.statusAt ? Math.max(0, Math.round((now - s.statusAt) / 1000)) : null,
-    views: s.views,
     build: s.build,
-    svg: await svgFor($, s, key),
-    viewKey: key,
-    autoTurn: await read($, autoTurn),
     plateClear: await read($, plateClear),
     mapping: await read($, mapping),
     sent: !!s.pane && (await read($, sentFor)) === s.pane.updated_at,
@@ -269,15 +223,8 @@ async function model($: $T): Promise<ViewModel> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'print-pane', description: 'Open the print pane (הדפסה): status, model and Print' })
+    await $.command.register({ name: 'print-pane', description: 'Open the print pane (הדפסה): status, filament and Print' })
     $.clock.every(PANE_POLL_MS, () => void tick($))
-    $.clock.every(TURN_MS, () => {
-      void (async () => {
-        const s = await read($, snap)
-        if (paneOpened && s.views && (await read($, autoTurn)) && !(await read($, collapsed)).model)
-          await update($, viewKey, k => nextView(k, 1))
-      })()
-    })
     return next(e)
   })
 
@@ -291,13 +238,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    // Once the surface says how tall it is, ask again for two thirds of it (an open of an open pane resizes it).
-    if (e.viewport?.rows) {
-      surfaceRows = e.viewport.rows
-      if (paneRows(surfaceRows) !== askedRows) void openPane($)
-    }
     const el = $.ui.resolve(e)
-    const m = { ...(await model($)), compact: e.props.placement === 'inline', bodyColumns: e.props.bodyColumns }
+    const m = await model($)
     return e.props.placement === 'widget' ? drawWidget(el, m, actions($)) : drawPane(el, m, actions($))
   })
 
