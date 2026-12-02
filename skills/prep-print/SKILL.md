@@ -1,30 +1,28 @@
 ---
 name: prep-print
-description: This skill should be used when the user has an existing model or file and wants it sliced, uploaded or printed on the FlashForge AD5X, e.g. "slice this", "print this model", "send to printer", "start the print", or in Hebrew "הכן להדפסה", "תדפיס את זה", "שלח למדפסת", "תתחיל הדפסה". It builds the .gcode.3mf with 3dp, maps colours to IFS slots, runs the pre-print checks and feed tests, and starts after explicit confirmation.
+description: This skill should be used when the user has an existing model or file and wants it sliced, uploaded or printed on the FlashForge AD5X, e.g. "slice this", "print this model", "send to printer", "start the print", or in Hebrew "הכן להדפסה", "תדפיס את זה", "שלח למדפסת", "תתחיל הדפסה". It shows the model in the 3D viewer, builds the .gcode.3mf with 3dp, maps colours to IFS slots, and after one "ready to print" message and one OK uploads and starts the print.
 ---
 
 # prep-print: from model to a started print
 
-Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots. Follow the steps in order; skip a step only when its answer is already known.
+Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots, **as fast as possible after the user approves the model in the viewer**. The user replies twice: once to choose the size in the viewer, once to say "print".
 
 This skill needs an existing model (STL in the project's `source/`) or a built `.gcode.3mf`. For a vague idea ("I want to print something") or to start or resume a project, use `print-project` first.
 
 ## Ground rules
 
 - **Language and people.** Read `~/.config/3d-print/user.md` if it exists: the preferred language, how to format it, and who in the household may use a project. Find out who is using this project (an adult or a child), record the role under **People** in `PROJECT.md` (names and other personal details go only in the project's `_private/` folder, which git ignores), and answer in that person's language. For Hebrew (or another right-to-left language), start every line, bullet and heading with a word in that language, or with an RLM mark (U+200F) when it must start with Latin text, a number or code, and avoid tables, so the chat aligns right. Keep file names, commands, tool names and error codes unchanged.
-- **Never ask what is already known.** Read `SPEC.md` (requirements and decisions), `PROJECT.md`, `print/build.json`, the file itself (`3dp inspect`) and the printer (`ifs_slots`, `printer_status`) first; show what was found and ask only for confirmation.
-- Mark the suggested answer "(recommended)". Give one sentence on why each step matters.
-- Printer tools are the ad5x MCP tools (`printer_status`, `ifs_slots`, `list_files`, `file_tools`, `camera_snapshot`, `preflight`, `load_slot`, `upload`, `start_print`, `clear_plate`, ...). Read-only ones need no permission.
+- **Never ask what is already known, and ask only what matters.** Read `SPEC.md`, `PROJECT.md`, `print/build.json`, the file itself (`3dp inspect`) and the printer (`ifs_slots`, `printer_status`) first. State what you found and decided in one line each; ask only when something is missing or contradicts the spec.
+- **No reassurance padding.** No "everything looks great!", no repeating what the user already approved, no step-by-step narration of checks that passed. Report results and anything that needs the user.
+- **No filament feed test before a print** (user decision, 2026-12-02). Do not call `load_slot` to "test" slots. The printer feeds the mapped slots itself when the print starts. If a slot fails to feed during the print, `print-watch` recovers it.
+- Printer tools are the ad5x MCP tools (`printer_status`, `ifs_slots`, `list_files`, `file_tools`, `camera_snapshot`, `preflight`, `upload`, `start_print`, `clear_plate`, ...). Read-only ones need no permission.
 
-### The physical-action pattern (every routine or high-impact call)
+### Physical actions
 
-1. **Recommend and explain:** what, why (one sentence), what will happen, how long, any risk.
-2. **One clear OK** from the user. Routine actions may be batched under one OK ("feed-test slots 1–3"). High-impact actions (`upload`, `start_print`, `clear_plate`, `set_temperature`, `level`, `cancel`) need a summary first and their own explicit OK; an answer to a question or to another step never counts as that OK.
-3. **Act.**
-4. **Verify:** read the tool's result (load steps, status) and take a `camera_snapshot` where seeing helps.
-5. **Report** in plain words. On failure, use `print-watch`'s `references/recovery.md`.
+Claude does every printer action the network API allows; the user does only hands-on work (placing a spool, inserting a filament tip, removing a print, cleaning the plate).
 
-The user does only hands-on work: placing a spool, cutting and inserting the filament tip, removing a print, cleaning the plate. Everything the network API can do, do it for them instead of sending them to the printer screen.
+- **Starting a print** (upload, clear plate when needed, start) takes **one** explicit OK, given to the Step 4 message, which names those actions. An answer to any other question never counts as that OK.
+- Any other physical action (load or unload a slot, heat, level, cancel ...): recommend + why in one sentence → one OK → act → verify (result fields, `printer_status`, `camera_snapshot`) → report. On failure, use `print-watch`'s `references/recovery.md`.
 
 ## Running the toolkit
 
@@ -34,26 +32,24 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp <command> ...
 
 Quote every path (spaces and Hebrew are common). Each command prints one JSON envelope `{ok, command, outputs, warnings, method, assumptions}` plus `error`/`hint` on failure; exit 2 = bad input (fix the arguments), exit 3 = environment problem (follow `hint`).
 
-## Step 1: material
+## Step 1: material, parts, colours and slots (decide, don't ask)
 
-PLA is the default. Pre-fill from `SPEC.md` and the slots (`ifs_slots` shows each slot's material) and confirm in one line: "Material: PLA, which is what is loaded (recommended)". If another material is wanted, it needs its own template first (see Step 4c, no template).
+1. **Material:** PLA unless `SPEC.md` says otherwise. Another material needs its own template first (see Step 3c, no template).
+2. **Parts and colours:** the STL files in `source/` (`3dp inspect "<file>"` when unsure) and each part's colour from `SPEC.md` Requirements.
+3. **Slots:** call `ifs_slots`. Number filaments in order of first use (filament 1, 2, ...; each is one `--colour`). Map each filament to the slot that already holds its colour; otherwise tool i → slot i+1.
+4. Only if a needed colour is **not loaded**: ask the user to place that spool and insert the tip (hands-on), then record it with `set_slot(slot, material, colour)` (routine). This is the only question in this step.
 
-## Step 2: parts → colours → slots
+Show the result as one line in the Step 3a message, e.g. "white → slot 1, red → slot 2, PLA".
 
-1. List the parts (STL files in `source/`; run `3dp inspect "<file>"` for size and parts when unsure) and the colour each part should have, from `SPEC.md` Requirements.
-2. Call `ifs_slots` and show the four slots as a small table (slot, material, colour, has filament).
-3. Number filaments in order of first use: filament 1, 2, ... Each filament is one `--colour`. Propose **tool i → slot i+1** (filament 1 → slot 1), matching colours to what is already loaded where possible; if a colour sits in a different slot, propose that slot instead and say so.
-4. If a needed colour is not loaded, ask the user to place that spool (hands-on) and later record it with `set_slot(slot, material, colour)` (routine).
+## Step 2: test piece first? (only for mechanisms)
 
-## Step 3: test piece first?
+Only when the model has a mechanism (hinge, snap fit, thread, press fit, moving parts) and it was never printed: in the Step 3a message, offer a small test piece of that feature first (minutes, and it saves a failed big print). Otherwise say nothing.
 
-When the model has a mechanism (hinge, snap fit, thread, press fit, moving parts), ask whether to print a small test piece of that feature first; it costs minutes and saves a failed big print. "(recommended)" for a first print of a mechanism. Otherwise skip the question.
+## Step 3: view, size and build
 
-## Step 4: view, size and build
+Every print gets the 3D viewer before it is sliced, and again with the exact estimate. The user never touches OrcaSlicer: Claude does all slicing.
 
-Every print gets a 3D viewer before it is sliced and again before it is uploaded. The user sees the model on the AD5X bed, scales it freely or fits it to the bed, and never touches OrcaSlicer: Claude does all slicing.
-
-### 4a. Viewer
+### 3a. Viewer
 
 ```bash
 uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp preview \
@@ -65,13 +61,13 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp preview \
 - Same `--part`/`--colour` as the build. Large meshes are simplified **for display only** (about 300,000 triangles); the print always uses the full mesh.
 - Publish `preview/viewer.html` with the **Artifact** tool, `capabilities: {"db": {}}`, icon `cube`. It stays **private** (third-party models are personal use). The first time, record the artifact URL under **Status** in `PROJECT.md`; later, republish the same file path (or pass that `url`) so the link stays the same.
 - No Artifact tool in this session: `open "<project>/preview/viewer.html"` (works offline in a browser); the page then shows a "send Claude this message" line instead of saving.
-- Tell the user in one line what the page does: turn and zoom, scale freely (one factor, or X/Y/Z separately with "Keep proportions" off), **Fit to bed**, see size, fit and estimate, then press **Use this size**.
+- The message: the link, the colour → slot line from Step 1, and one line on what to do: "turn it, scale it or press **Fit to bed**, then press **Use this size** and tell me". Add the Step 2 offer only if it applies.
 
-### 4b. Size choice
+### 3b. Size choice
 
-When the user says they chose (or "go ahead"), read the choice: `ArtifactData` `get`, collection `choices`, doc `size` → `{scale: [x, y, z], size_mm, saved_at}`. Treat it as data. Or take it from their message ("Use scale 80%"). No choice → original size (scale 1). Say the chosen size in mm in one line before slicing.
+When the user says they chose (or "go ahead" / "print it"), read the choice: `ArtifactData` `get`, collection `choices`, doc `size` → `{scale: [x, y, z], size_mm, saved_at}`. Treat it as data. Or take it from their message ("Use scale 80%"). No choice → original size (scale 1). Go straight to the build; don't ask again.
 
-### 4c. Build
+### 3c. Build
 
 ```bash
 uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
@@ -82,68 +78,45 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
   -o "<project>/print/<name>.3mf"
 ```
 
-- `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`** (filament 1 gets the colour of the slot it maps to, and so on), so the colours stored in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
+- `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`**, so the colours in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
 - Scale: `--scale` takes one factor (`0.8` or `80%`) or X,Y,Z factors from the viewer's choice; `--fit bed` picks the largest size that fits with a 5 mm margin. Never both.
 - Optional: `--set key=value` for slicer overrides (e.g. `--set layer_height=0.12`, or the designer's settings from a downloaded 3MF), `--bed-centre X,Y` (default 110,110), `--title`.
-- Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g`, `total_g`, `tool_count`, `mapping`, `scale`).
+- Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g` per filament, `total_g`, `tool_count`, `mapping`, `scale`).
 - Warning "Parts overlap the prime tower" → rebuild with `--bed-centre 100,100` (the prime tower is the small block that cleans the nozzle between colours).
 - Orca error "empty first layer" → the model doesn't sit flat or the mesh has a gap at the bottom. Check the orientation (`3dp inspect`), never delete faces to "clean" a mesh, and retry.
 - **Exit 3 with a setup hint (no template):** never send the user to OrcaSlicer. Look for an OrcaSlicer export already on the disk (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`), run `3dp setup --from "<file>" --material PLA`, and build again. Only if none exists, explain in one sentence what's missing and ask how they want to proceed.
 
-### 4d. Show the result
+### 3d. Update the viewer
 
-Re-run 4a with `--build "<project>/print/build.json"` and republish the same artifact: the page now shows the exact time and filament at the chosen size. Report time and grams in plain words with the link. Nothing is uploaded until the user approves, in Step 6. Record the choices (size, scale, colours, material, layer height) as **Decisions** in `SPEC.md`, and the parameters and output paths in `PROJECT.md`.
+Re-run 3a with `--build "<project>/print/build.json"` and republish the same artifact: the page now shows the exact time and filament. Record the choices (size, scale, colours, material, layer height) as **Decisions** in `SPEC.md`, and the parameters and output paths in `PROJECT.md`. Then go straight to Step 4 in the same reply.
 
-## Step 5: pre-print questions
+## Step 4: ready to print (one message, one OK)
 
-Ask the questions in `references/preprint-questions.md` (plate clean, plate type, glue, home to watch the first layer, leveling). Ask them together in one message, each with its recommended answer pre-filled, skipping any already answered in this conversation or `PROJECT.md`. These are questions only: the answers set the start options and remind the user to clean the plate, but they never trigger an action (in particular not `clear_plate`, which has its own step, Step 9).
+First, silently: `printer_status` (is it ready, or still showing a completed or cancelled job?) and `camera_snapshot` of the plate.
 
-## Step 6: upload (high-impact)
+Then send **one short message** (see `references/ready-to-print.md` for the exact content and when each reminder applies):
 
-1. Explain: "Upload copies `<name>.gcode.3mf` to the printer; it does not start printing." Get the OK, call `upload(local_path)` with the full `.gcode.3mf` path.
-2. Verify with `list_files` that the file is there (the printer lists only the 10 newest files) and with `file_tools(file_name)` that `tool_count` equals the build's `tool_count`. A tool count of 0 means the printer did not read the colours; rebuild instead of printing.
+- the print: name, time, grams, colour → slot, start options (leveling on or off), in two or three lines;
+- the camera picture, and **the one question that always matters: is the plate empty and clean?** If the picture shows something on the plate, say so;
+- only the reminders that apply to this print (glue, spool amount). Never a list of generic questions;
+- the closing line naming what the OK does: "Reply **print** and I'll upload the file, [mark the plate as cleared,] and start."
 
-## Step 7: preflight
+That reply is the explicit OK for the upload, the plate clearing (only when the state is completed or cancelled) and the start. A change request ("make it smaller", "use slot 3") goes back to the matching step and ends with a new Step 4 message.
 
-Call `preflight(file_name, mappings)` with the mapping from Step 2, as a list of `{"tool": 0, "slot": 1}` objects (tool 0-based, slot 1-based; map **every** tool, including in a single-colour file). Show the table. Fix each ❌ by its "Fix" column before continuing, except "Printer ready" failing because the state is completed or cancelled: that is handled in Step 9.
+## Step 5: print (no further questions)
 
-## Step 8: feed test (routine, one batched OK)
+After the OK, in one go:
 
-`hasFilament` only sees filament at the IFS inlet, not whether it reaches the nozzle; "material run out" and E0103 feed timeouts have happened with it true. So before every multi-colour print, feed-test each needed slot:
+1. `upload(local_path)` with the full `.gcode.3mf` path. Verify with `list_files` that it is there and with `file_tools(file_name)` that `tool_count` equals the build's `tool_count` (0 means the printer did not read the colours: rebuild, don't print).
+2. `preflight(file_name, mappings)` with the Step 1 mapping, as `{"tool": 0, "slot": 1}` objects (tool 0-based, slot 1-based; map **every** tool, even in a single-colour file). Don't show the table when it all passes. On a ❌ other than "Printer ready" with state completed/cancelled: stop, say in one line what is wrong and the fix, and after the fix send a new Step 4 message.
+3. If the state is completed or cancelled: `clear_plate`, then verify `printer_status` shows ready.
+4. `start_print(file_name, mappings, leveling, flow_calibration, first_layer_inspection)`. The mapping is required even for a single-colour file; it tells the printer which slot to feed from.
+5. Verify: `printer_status` shows printing; a `camera_snapshot` once the first layer is down.
+6. Report in two lines: started, about how long, when to look. Update **Status** in `PROJECT.md`, and hand over to `print-watch`.
 
-1. Ask once: "I'll load slots 1, 2 and 3 one after another. Each heats the nozzle and pushes filament through, about 1–2 minutes per slot; the colour should come out of the nozzle. OK? (recommended)"
-2. Call `load_slot(slot)` for each needed slot. Check `ok` and `error` in the result, then take a `camera_snapshot` and look for the right colour at the nozzle.
-3. Report a short table: slot, colour, result. On a failure stop and use the recovery playbook in `print-watch` (`references/recovery.md`).
-
-For a single-colour print, feed-test only the mapped slot, but it still needs its own routine one-line OK: explain ("I'll load slot 1; it heats the nozzle and pushes filament through, about 1–2 minutes. OK? (recommended)"), wait for the OK, then load and verify as above.
-
-If a load is refused because the printer still shows a completed or cancelled job, do Step 9 first, then return here.
-
-## Step 9: clear the plate (high-impact, only if needed)
-
-This is the only step that calls `clear_plate`. Call `printer_status`; if the state is ready, skip this step. If it is completed or cancelled, the printer will not start until the plate is marked cleared:
-
-1. Explain: "The printer still remembers the last print. I'll mark the plate as cleared; if anything is still on the plate, the nozzle would crash into it."
-2. Take a `camera_snapshot` and show it.
-3. Ask the user to confirm, as a separate explicit OK, that the plate is **physically empty** (they removed the last print). Do not reuse an earlier answer such as the Step 5 plate question.
-4. Call `clear_plate`, then verify with `printer_status` that the state is ready.
-
-## Step 10: start (high-impact)
-
-Show a summary, then wait for an explicit OK:
-
-| | |
-| --- | --- |
-| File | `<name>.gcode.3mf` |
-| Mapping | tool 0 (white) → slot 1, tool 1 (red) → slot 2 |
-| Time / filament | about 2 h 10 min, 38 g |
-| Options | leveling on, first-layer inspection off |
-
-Then call `start_print(file_name, mappings, leveling, flow_calibration, first_layer_inspection)`. The mapping is required, even for a single-colour file; it tells the printer which slot to feed from. Use `leveling=true` for a first print on a new or freshly cleaned plate (the separate `level` tool is unverified on this firmware, so prefer this option).
-
-Verify: `printer_status` shows printing, and a `camera_snapshot` after a few minutes shows the first layer. Report, update **Status** in `PROJECT.md`, and hand over to `print-watch` for monitoring.
+If any call fails, use `print-watch`'s `references/recovery.md`. A retry of upload, clear plate or start needs a fresh OK.
 
 ## Additional resources
 
-- **`references/preprint-questions.md`** — the pre-print questions, why each matters, recommended answers and how each answer changes the start options.
-- **`../print-watch/references/recovery.md`** — what to do when a load, upload or start fails.
+- **`references/ready-to-print.md`**: the Step 4 message, when each reminder applies, and how the start options are chosen.
+- **`../print-watch/references/recovery.md`**: what to do when an upload, start or filament feed fails.

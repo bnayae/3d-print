@@ -18,7 +18,7 @@ The first real prints worked, but the user wants:
 | P1 | Reply in **Hebrew**. Every UI (panes, bands, cards, viewer pages) is Hebrew-first and RTL (`dir="rtl"`, `lang="he"`), with numbers and units kept readable. Code, commands, commits and repo docs stay English. **Chat replies must right-align**: the VS Code chat sets each line's direction from its first strong letter, so every line, bullet and heading starts with a Hebrew word, or with an RLM mark (U+200F) when it must start with Latin text, a number or code; avoid tables in Hebrew replies. | 2026-11-26 |
 | P2 | **No technical steps for the user.** Claude does templates, slicing and settings, and only shows the result (preview, time, filament) for approval. The user never operates OrcaSlicer. | 2026-11-25 |
 | P3 | **Novice-guided physical actions:** recommend and explain, one clear OK, act, verify, report. The user does only hands-on work. | 2026-11-25 |
-| P4 | **Filament test before every print**, and continue only after the user says they saw the filament come out. | 2026-11-26 |
+| P4 | ~~Filament test before every print~~ **Replaced 2026-12-02: fast path to a print.** No feed test and no pre-print question list. After the viewer, one "ready to print" message (plate empty and clean, plus reminders only when they apply) and one OK for upload, clear plate and start. No reassurance padding. | 2026-11-26, changed 2026-12-02 |
 | P5 | **Every print gets a 3D viewer** with free scaling (uniform or per-axis) and fit-to-bed, shown before slicing and again with the exact estimate before printing. | 2026-11-25 (built: plugin 0.2.0) |
 | P6 | Projects live under one **projects folder** (`PROJECTS_DIR`, default `~/Documents/3d-print-projects`), in sub-folders such as `harry-potter/sorting-hat`. | 2026-11-25 (built: 0.1.1) |
 | P8 | **Language by context:** English while developing this repo (code, specs, plans). Hebrew (P1) in print projects and in the UI. Each project records who uses it under **People** in `PROJECT.md`. Personal settings live in the local `~/.config/3d-print/user.md`; the public plugin stays language-neutral and holds no personal data. | 2026-11-26 |
@@ -31,7 +31,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 **R1.1 Print pane** (`$.ui.open`, beside the chat; title "הדפסה"):
 
-- **Stage tracker:** רעיון → מודל → גודל → חיתוך → בדיקת פילמנט → הדפסה → משוב, with the current stage highlighted, read from `PROJECT.md`.
+- **Stage tracker:** רעיון → מודל → גודל → חיתוך → מוכן להדפסה → הדפסה → משוב, with the current stage highlighted, read from `PROJECT.md`.
 - **3D preview:** VS Code mods have `Svg` but no WebGL/`Client`, so render a shaded projection of the simplified mesh as SVG, with rotate buttons (±45°, top view) and a "צפייה מלאה" link to the interactive viewer (P5). Desktop may use `Client` for real WebGL later.
 - **Filament slots:** four swatches (colour, material, has-filament), the active slot marked, and the slot each tool is mapped to.
 - **Print status:** progress bar, layer N/M, time left, nozzle and bed temperature, errors in red with the recovery hint.
@@ -98,7 +98,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 | F3 | Load takes 128–161 s; the old 180 s timeout was too tight | fixed (300 s) |
 | F4 | `currentLoadSlot` shows the previous slot during warm-up and switches when layer 1 starts | documented bc46043; the pane must not alarm on it |
 | F5 | Estimates miss the warm-up (bed heat, optional leveling, filament load): about 7 min without leveling, about 9 min with | **todo**: show "total incl. warm-up" |
-| F6 | The printer forgets the loaded slot after power-off | documented; the feed test covers it (P4) |
+| F6 | The printer forgets the loaded slot after power-off | documented; `start_print` with a mapping feeds the slot itself |
 | F7 | A physically stuck filament can't be detected by sensors (`hasFilament` true) | P4: the user confirms by eye; no camera on this unit |
 | F8 | The package thumbnail is a flat silhouette | **todo**: shaded preview (as in R1.1) |
 | F9 | "Cleaning" stray triangles opened a hole in a rim; Orca then reported "empty first layer" | skill updated; **todo**: `3dp inspect` reports such faces instead of inviting removal |
@@ -128,7 +128,7 @@ Shipped **inside the `3d-print` plugin** as a hooks module, so installing the pl
 
 **R7.2** It checks, reporting in the user's language with a plain fix for each item: the projects folder, the printer config (`printer.env` key names only, never values), OrcaSlicer, the slicing templates per material (finding an existing GUI export on disk when one is missing, P2), the local user profile `~/.config/3d-print/user.md` (preferred language, household roles), the `_private/` git-ignore, and the plugin version.
 
-**R7.3** It writes the **projects folder's `CLAUDE.md`**: a managed block between markers (`<!-- 3d-print:begin vN -->` … `<!-- 3d-print:end -->`) with how to work in print projects (skills, spec-driven flow, physical-action rules, filament test, viewer, privacy, language from `user.md`). Text outside the markers is the user's and is never touched. Rerunning replaces the block with the current plugin's version, which is how it evolves.
+**R7.3** It writes the **projects folder's `CLAUDE.md`**: a managed block between markers (`<!-- 3d-print:begin vN -->` … `<!-- 3d-print:end -->`) with how to work in print projects (skills, spec-driven flow, physical-action rules, the fast path to a print, viewer, privacy, language from `user.md`). Text outside the markers is the user's and is never touched. Rerunning replaces the block with the current plugin's version, which is how it evolves.
 
 **R7.4** `3dp init` gives each project its own small `CLAUDE.md` (managed block: read `SPEC.md` then `PROJECT.md`, use the plugin's skills) plus `SPEC.md`. Claude Code also loads the projects folder's `CLAUDE.md` as a parent, so opening a single project folder in VS Code still gets the shared rules.
 

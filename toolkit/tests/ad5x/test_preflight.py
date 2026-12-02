@@ -35,7 +35,6 @@ def test_ready_and_all_slots_match():
     r = preflight(detail(), entry(), MAPS)
     assert r.ok
     assert r.needed_slots == [1, 2]
-    assert r.needs_feed_test == r.needed_slots
 
 
 def test_status_not_ready():
@@ -191,7 +190,7 @@ def test_single_tool_with_no_mapping_fails():
 def test_single_colour_with_one_mapping_passes():
     r = preflight(detail(), entry_n(1), [MAPS[0]])
     assert r.ok
-    assert r.needed_slots == [1] and r.needs_feed_test == [1]
+    assert r.needed_slots == [1]
 
 
 def test_tool_ids_fall_back_to_count_when_no_tool_datas():

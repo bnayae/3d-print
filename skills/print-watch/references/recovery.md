@@ -16,7 +16,7 @@ Each playbook: what it means (say it to the user in one or two plain sentences, 
 6. If the load fails with a timeout, go to **Feed timeout** below.
 7. When it loads: `resume` (high-impact; check the camera first that the part is still attached). Verify with `printer_status` that it is printing again.
 
-Prevention: before every multi-colour print, feed-test each needed slot (prep-print Step 8).
+There is no feed test before a print (user decision, 2026-12-02); the load in step 5 above is the test, done only when a feed has actually failed.
 
 ## E0103 "channel N feeding timeout"
 
@@ -28,7 +28,7 @@ Prevention: before every multi-colour print, feed-test each needed slot (prep-pr
 4. Hands-on, guided step by step: open the slot's tube connection at the IFS, pull the filament out of slot N, cut the tip clean at an angle (a bent or swollen tip catches), and check the 4-in-1 tube for a leftover piece of filament; push it out if one is there. Wait for the user to say done.
 5. Re-insert the tip into slot N until gripped, then `load_slot(N)` (routine, one OK). Verify `ok` and a `camera_snapshot` showing the colour at the nozzle.
 6. If it still times out: try another slot for that colour (move the spool, then `set_slot`, and use that slot in the mapping), and suggest checking the tube for kinks.
-7. If the print was paused for this, `resume` (high-impact) after a camera check. If it was a pre-print feed test, continue prep-print.
+7. If the print was paused for this, `resume` (high-impact) after a camera check. If it happened while starting a print, start again through prep-print Step 4 (a new OK).
 
 ## Control refused / "Control failed"
 
@@ -78,4 +78,4 @@ If the error mentions the API or credentials instead, the printer may not be in 
 **What it means:** the print started without a slot mapping, so the printer used slot 1 for every tool.
 
 1. If still early, recommend `cancel` (high-impact) and the plate-clearing steps.
-2. Restart through prep-print Step 10, always passing `mappings` for every tool, after `preflight` with the same mapping.
+2. Restart through prep-print Step 4 (a new OK), always passing `mappings` for every tool, after `preflight` with the same mapping.

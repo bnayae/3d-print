@@ -23,7 +23,6 @@ class Check:
 class PreflightReport:
     checks: list[Check]
     needed_slots: list[int]
-    needs_feed_test: list[int]
     ok: bool
 
     def table(self) -> str:
@@ -147,11 +146,10 @@ def preflight(detail: dict, file_entry: dict, mappings: list[ToolMapping]) -> Pr
         else:
             checks.append(Check(name, True, f"{s.material} {s.colour}", None))
 
-    # hasFilament only sees filament at the IFS inlet, not that it reaches the toolhead
-    # ("material run out" / E0103 happened with hasFilament true), so always feed-test.
+    # hasFilament only sees filament at the IFS inlet, not that it reaches the toolhead.
+    # There is no pre-print feed test (user decision 2026-12-02); print-watch recovers feed errors.
     return PreflightReport(
         checks=checks,
         needed_slots=needed,
-        needs_feed_test=list(needed),
         ok=all(c.ok for c in checks),
     )

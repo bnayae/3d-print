@@ -34,8 +34,8 @@ Each sub-folder (grouping folders allowed, e.g. `harry-potter/sorting-hat`) is o
 ## How to work
 - Use the plugin's skills: `print-project` (start or resume), `prep-print` (view, size, slice, upload, start), `print-watch` (running print, errors), `print-setup` (this environment).
 - The user does no technical steps: Claude slices, packages and configures. Show the result (3D viewer, time, filament) before printing.
-- Physical printer actions: recommend and explain, get one clear OK, act, verify, report. High-impact actions (upload, start, cancel, clear plate, heat, level) each get their own explicit OK.
-- Before every print: a filament test of each slot used, and continue only after the user saw the filament come out.
+- Physical printer actions: recommend and explain, get one clear OK, act, verify, report. Starting a print is one OK, given to a short "ready to print" message, for upload, clear plate and start; other high-impact actions (cancel, heat, level) each get their own explicit OK.
+- No filament feed test before a print and no list of pre-print questions: ask only that the plate is empty and clean, plus a reminder only when it applies (glue, spool amount). No reassurance padding.
 - Every print gets the 3D viewer (scale freely, fit to bed) before slicing and again with the exact estimate.
 - Third-party models: record licence, author and URL in `SPEC.md` (Model). Personal use only; never into a public repo.
 """

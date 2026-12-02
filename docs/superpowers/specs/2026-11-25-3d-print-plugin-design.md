@@ -97,7 +97,7 @@ It starts from `../hello-3d-print/ad5x_mcp.py` (which we wrote) and is extended.
   - `camera_snapshot`.
   - `ifs_slots`: each slot's `hasFilament`, colour and material.
   - `file_tools`: `gcodeToolCnt` and `gcodeToolDatas` for a stored file.
-  - `preflight(file)`: the pre-print colour check from `hello-3d-print/CLAUDE.md`. It returns a table with a pass or fail per check. The feed test of each needed slot is **done by Claude** through `load_slot` (a routine action, approved once as a batch), and verified through the load progress and a camera snapshot. Only checking spool amounts by eye stays with the user.
+  - `preflight(file)`: the pre-print colour check from `hello-3d-print/CLAUDE.md`. It returns a table with a pass or fail per check. ~~The feed test of each needed slot~~ (removed 2026-12-02 at the user's request: no feed test before a print; `load_slot` is used only to recover a failed feed). Checking spool amounts by eye stays with the user.
 - **Physical tools, each needing the user's confirmation** (stated in the tool description; skills ask first):
   - `upload`
   - `start_print(file, mapping)`: the mapping is required whenever the tool count is above 1.
