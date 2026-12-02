@@ -48,7 +48,7 @@ function todoCard(el: ElementTable, m: ViewModel, act: Actions) {
   const icon = todo.who === 'user' ? '🙋 תורך: ' : todo.who === 'claude' ? '⏳ Claude: ' : '✓ '
   const text = todo.text || 'אין מה לעשות כרגע.'
   return (
-    <Box key="todo" flexDirection="column" borderStyle="round" padding={1}
+    <Box key="todo" flexDirection="column" alignItems="flex-end" borderStyle="round" padding={1}
          borderColor={todo.who === 'user' ? 'warning' : 'subtle'}>
       <Text dir={RTL} bold>{icon}{text}</Text>
       {todo.reply ? <Button key="reply" label={todo.reply} onPress={() => act.reply(todo.reply as string)} /> : null}
@@ -63,7 +63,7 @@ function slicerNotice(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button } = el
   if (!m.slicerChanged) return null
   return (
-    <Box key="slicer-notice" flexDirection="column" gap={1} borderStyle="round" borderColor="warning" padding={1}>
+    <Box key="slicer-notice" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" borderColor="warning" padding={1}>
       <Text dir={RTL}>שמרת שינויים ב-OrcaSlicer. קובץ ההדפסה עוד לא כולל אותם.</Text>
       <Button key="use-slicer" label="השתמש בשינויים מ-OrcaSlicer" variant="primary" onPress={act.useSlicer} />
     </Box>
@@ -87,14 +87,14 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
   const size = sizeLabel(m.views?.size_mm)
   const folded = m.collapsed.model
   return (
-    <Box key="model-box" flexDirection="column" gap={1} borderStyle="round" padding={1}>
-      <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
+    <Box key="model-box" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" padding={1}>
+      <Box key="model-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
         <Button key="toggle-model" plain label={`${folded ? '◂' : '▾'} המודל`} onPress={() => act.toggleSection('model')} />
         {folded && m.svg && Svg ? <Svg key="model-thumb" source={m.svg} alt={`תמונה קטנה של ${title}`} width={24} height={24} /> : null}
         {folded && size ? <Text dir={RTL} dimColor>{size}</Text> : null}
       </Box>
       {folded ? null : (
-        <Box flexDirection="column" gap={1}>
+        <Box key="model-body" flexDirection="column" alignItems="flex-end" gap={1}>
           {m.svg && Svg
             ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={280} height={280} />
             : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}
@@ -129,8 +129,8 @@ function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
   const folded = m.collapsed.slots
   const alt = slotsAlt(slots, use, m.status?.active_slot)
   return (
-    <Box key="slots" flexDirection="column" gap={1} borderStyle="round" padding={1}>
-      <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
+    <Box key="slots" flexDirection="column" alignItems="flex-end" gap={1} borderStyle="round" padding={1}>
+      <Box key="slots-head" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
         <Button key="toggle-slots" plain label={`${folded ? '◂' : '▾'} חריצי פילמנט`} onPress={() => act.toggleSection('slots')} />
         {folded && Svg ? <Svg key="slot-dots" source={dotsSvg(slots, use)} alt={`צבעי ההדפסה: ${alt}`} width={64} height={18} /> : null}
       </Box>
@@ -153,7 +153,7 @@ function readyCard(el: ElementTable, m: ViewModel, act: Actions) {
     ? slots.map(s => ({ value: String(s.slot), label: slotLabel(s) }))
     : [1, 2, 3, 4].map(n => ({ value: String(n), label: `חריץ ${n}` }))
   return (
-    <Box key="ready" flexDirection="column" borderStyle="round" padding={1} gap={1}>
+    <Box key="ready" flexDirection="column" alignItems="flex-end" borderStyle="round" padding={1} gap={1}>
       <Text dir={RTL} bold>מוכן להדפסה</Text>
       <Text dir={RTL}>{time}{grams}</Text>
       {colours.map((c, i) => (

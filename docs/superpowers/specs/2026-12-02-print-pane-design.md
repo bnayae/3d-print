@@ -145,6 +145,10 @@ Chosen from the options page (https://claude.ai/artifact/GRYnf17ebm85LNor5JDgwJ)
 
 The user's changes in OrcaSlicer win. The build details are also kept beside the project (`<name>.print3d.json`), because OrcaSlicer drops unknown files when it saves. `3dp build` refuses to overwrite a project saved after its build.json (`--discard-slicer-changes` overrides). `3dp reslice <project>` slices the project as saved, packages it, and rewrites build.json keeping the mapping. The pane compares the two modification times every tick; when the project is newer it shows **השתמש בשינויים מ-OrcaSlicer** (a `use-slicer-changes` message to Claude) and Print is blocked until the reslice.
 
+## Hebrew first (user, 2026-12-02)
+
+Everything sits on the right by default. Column boxes holding pictures, buttons or selects use `alignItems="flex-end"`; rows use `flexDirection="row-reverse"` (a header's title on the right, its summary on the left); SVG drawings (spools, dots) put slot 1 on the right. Text takes `dir="rtl"`. The test "cards hold their content on the right" guards the main boxes.
+
 ## Differences from R1
 
 - No light button. Start comes from the pane, but through Claude (section 5), not as a printer command.

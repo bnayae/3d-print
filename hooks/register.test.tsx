@@ -426,3 +426,16 @@ test('no OrcaSlicer button when nothing changed there', async ($, on) => {
   expect(await ui.find({ type: 'Button', key: 'use-slicer' })).toBeUndefined()
   await ui.unmount()
 })
+
+// ---------- Hebrew first: everything sits on the right ----------
+
+test('cards hold their content on the right, and header rows run right to left', async ($, on) => {
+  world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } },
+              views: true, build: BUILD_JSON })
+  const ui = await open($)
+  for (const key of ['todo', 'ready', 'model-box', 'model-body', 'slots'])
+    expect((await ui.find({ type: 'Box', key }))?.props.alignItems, key).toBe('flex-end')
+  for (const key of ['model-head', 'slots-head'])
+    expect((await ui.find({ type: 'Box', key }))?.props.flexDirection, key).toBe('row-reverse')
+  await ui.unmount()
+})
