@@ -260,3 +260,26 @@ def test_init_under_projects_dir_ignores_private_area(capsys, home, tmp_path, mo
     code, env, _ = run(capsys, "init", "a/b")
     assert code == 0
     assert "_private/" in (tmp_path / "projects" / ".gitignore").read_text().splitlines()
+
+
+def test_build_records_colours_and_slots(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    code, env, _ = run(capsys, "build", "--part", f"{stl}:Box:1", "--colour", "#ff0000",
+                       "--slots", "3", "-o", out)
+    assert code == 0, env.get("error")
+    bj = json.loads((tmp_path / "print" / "build.json").read_text())
+    assert bj["colours"] == ["#FF0000"] and bj["mapping"] == [{"tool": 0, "slot": 3}]
+
+
+def test_build_slots_count_must_match(capsys, template, stl, tmp_path):
+    code, env, _ = run(capsys, "build", "--part", f"{stl}:Box:1", "--colour", "#FF0000",
+                       "--slots", "1,2", "-o", tmp_path / "m.3mf")
+    assert code == 2 and "slot" in env["error"].lower()
+
+
+def test_status_command(capsys, monkeypatch):
+    from print3d import status
+    monkeypatch.setattr(status, "read_status", lambda cfg, http=None: {"reachable": False, "state": "unknown"})
+    code, env, _ = run(capsys, "status")
+    assert code == 0 and env["outputs"]["state"] == "unknown"

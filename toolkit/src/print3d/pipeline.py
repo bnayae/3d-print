@@ -158,7 +158,7 @@ def package_stage(gcode: Path, project: Path, out: Path) -> Path:
 def build_all(
     parts: list[Part], filaments: list[Filament], material: str, project: Path,
     bed_centre: tuple[float, float], title: str, overrides: dict[str, str], warnings: list[str],
-    scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0), slots: list[int] | None = None,
 ) -> dict:
     project = Path(project)
     package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
@@ -174,9 +174,24 @@ def build_all(
         "used_g": res.used_g,
         "tool_count": len(filaments),
         "scale": scale[0] if len(set(scale)) == 1 else list(scale),
-        "mapping": [{"tool": i, "slot": i + 1} for i in range(len(filaments))],
+        "colours": [f.colour.upper() for f in filaments],
+        "mapping": [{"tool": i, "slot": s} for i, s in enumerate(slots or range(1, len(filaments) + 1))],
         "package": str(package),
         "project": str(project),
     }
     (project.parent / "build.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
     return info
+
+
+def parse_slots(text: str | None, filaments: int) -> list[int] | None:
+    """`--slots 1,3`: the IFS slot (1-4) of each filament, in order; one per filament."""
+    if text is None:
+        return None
+    try:
+        slots = [int(x) for x in text.split(",")]
+    except ValueError:
+        raise BadInput(f"Bad --slots {text!r}", hint="Use slot numbers 1-4, comma separated, e.g. --slots 1,3.")
+    if len(slots) != filaments or not all(1 <= s <= 4 for s in slots):
+        raise BadInput(f"--slots needs one slot (1-4) per filament: got {text!r} for {filaments} filament(s)",
+                       hint="Give one slot per --colour, in order.")
+    return slots
