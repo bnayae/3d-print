@@ -306,7 +306,8 @@ test('pops up on a printer error even when the pane was never opened by hand', a
 
 // ---------- collapsible model and slots ----------
 
-const modelPicture = async (ui: Awaited<ReturnType<Engine['ui']['mount']>>) =>
+type Finder = { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown> }[]> }
+const modelPicture = async (ui: Finder) =>
   (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
 
 test('model and slots collapse and expand by hand', async ($, on) => {
