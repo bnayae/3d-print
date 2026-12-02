@@ -68,7 +68,7 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
   const Svg = 'Svg' in el ? el.Svg : undefined
   const title = m.views?.title ?? m.pane?.title ?? ''
   return (
-    <Box key="model" flexDirection="column" gap={1}>
+    <Box key="model-box" flexDirection="column" gap={1}>
       {m.svg && Svg
         ? <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={280} />
         : <Text dir={RTL} dimColor>אין עדיין תמונה של המודל.</Text>}

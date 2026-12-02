@@ -43,6 +43,7 @@ type World = {
 
 /** Stands for the engine: files, the toolkit, the pane and the prompt. */
 function world(on: On, w: World) {
+  mock.clock(on, { now: new Date(2026, 11, 2, 14, 0, 0).getTime() })
   const sent: string[] = []
   const toasts: string[] = []
   const files: Record<string, string> = {}
@@ -97,8 +98,9 @@ test('stage tracker highlights the stage', async ($, on) => {
 test('printing status from the printer wins', async ($, on) => {
   world(on, { pane: { stage: 'ready' }, status: PRINTING })
   const ui = await open($)
-  expect((await ui.find({ type: 'Text', text: 'הדפסה' }))?.props.inverse).toBe(true)
-  expect((await ui.find({ type: 'Progress' }))?.props.value).toBe(0.41)
+  expect((await ui.find({ type: 'Text', text: /^הדפסה$/ }))?.props.inverse).toBe(true)
+  // VS Code may draw a Progress as its label and figure, so check what is drawn.
+  expect(await ui.find({ type: 'Text', text: /41%/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /שכבה 30\/123/ })).toBeDefined()
   await ui.unmount()
 })
@@ -136,9 +138,11 @@ test('full 3D link', async ($, on) => {
 test('rotate turns the model and stops auto-turn', async ($, on) => {
   world(on, { pane: { views: VIEWS }, views: true })
   const ui = await open($)
-  expect(String((await ui.find({ type: 'Svg', key: 'model' }))?.props.source)).toContain('<title>000</title>')
+  // An Svg keeps no key, so find the model picture by its alt text.
+  const picture = async () => (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('תמונה של'))
+  expect(String((await picture())?.props.source)).toContain('<title>000</title>')
   await ui.press({ key: 'rot-left' })
-  expect(String((await ui.find({ type: 'Svg', key: 'model' }))?.props.source)).toContain('<title>315</title>')
+  expect(String((await picture())?.props.source)).toContain('<title>315</title>')
   expect(await ui.find({ type: 'Button', key: 'turn' })).toBeDefined()
   expect((await ui.find({ type: 'Button', key: 'turn' }))?.text).toContain('סובב')
   await ui.unmount()
