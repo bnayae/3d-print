@@ -46,6 +46,7 @@ type World = {
 function world(on: On, w: World) {
   const clock = mock.clock(on, { now: new Date(2026, 11, 2, 14, 0, 0).getTime() })
   const opened: string[] = []
+  const openRows: (number | undefined)[] = []
   const sent: string[] = []
   const toasts: string[] = []
   const files: Record<string, string> = {}
@@ -78,11 +79,11 @@ function world(on: On, w: World) {
                       isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('command.register', () => ({ value: { command: 'print-pane' } }))
-  on('ui.open', (_, e) => { opened.push(String(e.id)); return { value: { isPlaced: true } } })
+  on('ui.open', (_, e) => { opened.push(String(e.id)); openRows.push(e.rows); return { value: { isPlaced: true } } })
   on('ui.toast', (_, e) => { toasts.push(String(e.text)); return { value: undefined } })
   on('prompt.submit', (_, e) => { sent.push(e.text); return { text: e.text } })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  return { sent, toasts, opened, files, clock, runs }
+  return { sent, toasts, opened, openRows, files, clock, runs }
 }
 
 /** Runs /print-pane as the person would. */
@@ -306,6 +307,13 @@ test('pops up when the printer finishes, and not on a plain refresh', async ($, 
   expect(w.opened).toHaveLength(2)
 })
 
+test('the pane asks for a tall seat above the prompt, so the picture fits', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready', views: VIEWS }, views: true })
+  await $.session.start({ cwd: '/', surface: 'vscode', isInteractive: true })
+  await runCommand($)
+  expect(w.openRows.at(-1)).toBeGreaterThanOrEqual(40)
+})
+
 test('pops up on a printer error even when the pane was never opened by hand', async ($, on) => {
   const cfg: World = { pane: { stage: 'ready' }, status: READY }
   const w = world(on, cfg)
@@ -457,7 +465,7 @@ test('the folded slots header shows the grams of each used filament, with larger
 
 // ---------- design A: studio, controls float over the picture ----------
 
-test('the view controls float over the picture and appear on hover', async ($, on) => {
+test('the view, turn and open controls float over the picture and appear on hover', async ($, on) => {
   world(on, { pane: { stage: 'ready', views: VIEWS, build: BUILD, viewer_url: 'https://claude.ai/artifact/abc' },
               views: true, build: BUILD_JSON })
   const ui = await open($)
@@ -470,13 +478,23 @@ test('the view controls float over the picture and appear on hover', async ($, o
     for (const c of node.children ?? []) { const hit = byKey(c, key); if (hit) return hit }
     return undefined
   }
+  // The floating Boxes carry no key (a keyed Box would be a hover scope of its own), so each is found as
+  // the parent of a button it holds.
+  const parentOf = (n: unknown, key: string, parent?: Node): Node | undefined => {
+    if (!n || typeof n !== 'object') return undefined
+    const node = n as Node
+    if (node.props?.key === key) return parent
+    for (const c of node.children ?? []) { const hit = parentOf(c, key, node); if (hit) return hit }
+    return undefined
+  }
   const tree = await ui.drawn()
   expect(byKey(tree, 'model-stage')?.hover).toEqual({ scope: 'model-stage' })
-  for (const key of ['model-views', 'model-arrows', 'model-open']) {
-    const box = byKey(tree, key)
-    expect(box?.props?.position, key).toBe('absolute')
-    expect(box?.props?.display, key).toBe('none')
-    expect(box?.hover, key).toEqual({ scope: 'model-stage', display: 'flex' })
+  for (const button of ['view-000', 'rot-left', 'open-3d', 'turn']) {
+    const box = parentOf(tree, button)
+    expect(box?.props?.key, button).toBeUndefined()
+    expect(box?.props?.position, button).toBe('absolute')
+    expect(box?.props?.display, button).toBe('none')
+    expect(box?.hover, button).toEqual({ scope: 'model-stage', display: 'flex' })
   }
   await ui.unmount()
 })

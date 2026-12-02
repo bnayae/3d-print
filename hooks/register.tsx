@@ -114,9 +114,13 @@ async function autoCollapse($: $T): Promise<void> {
   lastStage = stage
 }
 
+/** Body rows asked for while the pane sits above the prompt: tall enough for the picture and the next card;
+ *  the surface caps it at what the layout spares, and a height the person dragged wins. */
+const PANE_ROWS = 60
+
 async function openPane($: $T): Promise<void> {
   paneOpened = true
-  await $.ui.open({ id: PANE, title: TITLE })
+  await $.ui.open({ id: PANE, title: TITLE, rows: PANE_ROWS })
 }
 
 async function tick($: $T): Promise<void> {

@@ -81,7 +81,8 @@ function stages(el: ElementTable, m: ViewModel) {
   )
 }
 
-/** The stage's floating controls: hidden until the pointer is over the picture (the 'model-stage' group). */
+/** The stage's floating controls: hidden until the pointer is over the picture (the 'model-stage' group).
+ *  They carry no key: a keyed Box would be a hover scope of its own, and hidden it can never be hovered. */
 const STAGE = 'model-stage'
 const floating = { position: 'absolute', display: 'none', hover: { scope: STAGE, display: 'flex' } } as const
 
@@ -104,21 +105,21 @@ function model(el: ElementTable, m: ViewModel, act: Actions) {
           {m.svg && Svg ? (
             <Box key="model-stage" position="relative" hover={{ scope: STAGE }}>
               <Svg key="model" source={m.svg} alt={`תמונה של ${title}`} width={300} height={300} />
-              <Box key="model-views" {...floating} top={0} right={0} flexDirection="row-reverse" gap={0}>
+              <Box {...floating} top={0} right={0} flexDirection="row-reverse" gap={0}>
                 {VIEW_CHIPS.map(([k, label]) => (
                   <Button key={`view-${k}`} label={k === chip.key ? chip.label : label}
                           variant={k === chip.key ? 'primary' : 'secondary'} onPress={() => act.setView(k)} />
                 ))}
               </Box>
-              <Box key="model-arrows" {...floating} bottom={0} right={0} flexDirection="row-reverse" gap={1}>
+              <Box {...floating} bottom={0} right={0} flexDirection="row-reverse" gap={1}>
                 <Button key="rot-right" label="▶" variant="secondary" onPress={() => act.rotate(1)} />
                 <Button key="rot-left" label="◀" variant="secondary" onPress={() => act.rotate(-1)} />
               </Box>
-              <Box key="model-open" {...floating} bottom={0} left={0} flexDirection="row-reverse" gap={1}>
+              <Box {...floating} bottom={0} left={0} flexDirection="row-reverse" gap={1}>
                 {m.pane?.viewer_url ? <Button key="open-3d" label="⤢ תלת-ממד" variant="secondary" onPress={act.open3d} /> : null}
                 {m.build?.project ? <Button key="open-slicer" label="↗ OrcaSlicer" variant="secondary" onPress={act.openSlicer} /> : null}
               </Box>
-              <Box key="model-turn" position="absolute" top={0} left={0}>
+              <Box {...floating} top={0} left={0}>
                 <Button key="turn" plain label={m.autoTurn ? '⏸ עצור סיבוב' : '↻ סובב'} onPress={act.toggleTurn} />
               </Box>
             </Box>
