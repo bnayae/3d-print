@@ -113,6 +113,11 @@ function slotsBox(el: ElementTable, m: ViewModel, act: Actions) {
   )
 }
 
+/** "reel-test-b" from ".../print/test/reel-test-b.gcode.3mf": the file that will print, by name. */
+function fileName(path: string | undefined): string {
+  return path ? (path.split('/').pop() ?? '').replace(/\.gcode\.3mf$/, '') : ''
+}
+
 function readyCard(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text, Button, Select } = el
   const Svg = 'Svg' in el ? el.Svg : undefined
@@ -128,6 +133,7 @@ function readyCard(el: ElementTable, m: ViewModel, act: Actions) {
   return (
     <Box key="ready" flexDirection="column" alignItems="flex-end" borderStyle="round" padding={1} gap={1}>
       <Text dir={RTL} bold>מוכן להדפסה</Text>
+      {fileName(b.package) ? <Text key="ready-file" dir={RTL}>מדפיס: {fileName(b.package)}</Text> : null}
       <Text dir={RTL}>{time}{grams}</Text>
       {colours.map((c, i) => {
         const chosen = m.mapping[i] ?? i + 1

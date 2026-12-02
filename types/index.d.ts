@@ -46,6 +46,8 @@ export type Build = {
   mapping?: { tool: number; slot: number }[]
   /** The OrcaSlicer project (.3mf) the build sliced; absolute, or relative to the project folder. */
   project?: string
+  /** The print file (.gcode.3mf) the build made: what the printer will print. */
+  package?: string
 }
 
 /** Which pane sections are folded: collapsed by itself when a print starts, opened again when it ends. */

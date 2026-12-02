@@ -46,6 +46,8 @@ Show the result as one line in the Step 3a message, e.g. "white → slot 1, red 
 
 Only when the model has a mechanism (hinge, snap fit, thread, press fit, moving parts) and it was never printed: in the Step 3a message, offer a small test piece of that feature first (minutes, and it saves a failed big print). Otherwise say nothing.
 
+**What the user sees is what prints.** A test piece (a feature test, a two-colour check, any file other than the model in the viewer) is a different object. Before its ready message, show it: a viewer of the test piece itself (`3dp preview` on its project), and say in one line what it is, its size and why ("קוביית בדיקה קטנה, 20×20×4 מ״מ, לא הגליל: בודקת שהחלפת הצבע ללבן עובדת"). Set the pane's `--viewer-url` to that viewer; never leave the full model's viewer on the pane while a test piece is ready. (2026-12-02: a two-colour test printed while the pane and viewer showed the full reel, and the user could not tell what was printing.)
+
 ## Step 3: view, size and build
 
 Every print gets the 3D viewer before it is sliced, and again with the exact estimate. Claude does all slicing; the pane's **פתח ב-OrcaSlicer** opens the project for a user who wants to adjust it by hand (see "Changes made in OrcaSlicer" below).

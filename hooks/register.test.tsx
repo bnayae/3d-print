@@ -305,6 +305,13 @@ test('the colour pickers show a swatch and the colour by name, once', async ($, 
   await ui.unmount()
 })
 
+test('the ready card names the file that will print', async ($, on) => {
+  world(on, { pane: { stage: 'ready', build: BUILD }, build: { ...BUILD_JSON, package: '/p/hat/print/test/hat-test.gcode.3mf' } })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Text', text: /מדפיס: hat-test$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
 test('pops up on a printer error even when the pane was never opened by hand', async ($, on) => {
   const cfg: World = { pane: { stage: 'ready' }, status: READY }
   const w = world(on, cfg)
