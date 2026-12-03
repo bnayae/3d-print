@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הדפסה</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday: a calm status screen you glance at from across the room
+   IDEA the printer's own front panel: a build plate where the part rises layer by layer
+   PICTURE the part on the plate, its height the progress, layers in the active filament colour, the nozzle above
+   COLOUR graphite ground, warm white ink, filament colours as the only bright marks, amber for "your turn"
+   TYPE Rubik (Hebrew and Latin) 700 for figures, 400 for text
+   LAYOUT one column at 400px; from 720px the plate beside the figures; slots in a row, slot 1 on the right */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#16181b);--panel:light-dark(#ffffff,#202328);--ink:light-dark(#1b1d21,#f1efe9);--dim:light-dark(#5f646c,#a3a7ad);--line:light-dark(#dcdad3,#33373d);--plate:light-dark(#2a2d33,#0d0e10);--amber:#f2a81d;--red:#e0483e;--green:#2fa36b}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:20px max(16px,4vw) 32px;display:grid;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+.age{color:var(--dim);font-size:14px;white-space:nowrap}
+.stale{background:color-mix(in srgb,var(--amber) 18%,var(--panel));border:1px solid var(--amber);border-radius:12px;padding:10px 14px}
+.stages{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.stages li{font-size:13px;padding:3px 10px;border-radius:999px;color:var(--dim);border:1px solid var(--line)}
+.stages li.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.top{display:grid;gap:18px}
+@media(min-width:720px){.top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}}
+.fig{position:relative;min-height:300px;background:var(--plate);border-radius:18px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.figs{display:grid;gap:12px;align-content:start}
+.big{font-size:clamp(56px,12vw,88px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.state{font-size:22px;font-weight:500}
+.rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.cell b{display:block;font-size:20px;font-weight:500;white-space:nowrap}
+.cell span{font-size:13px;color:var(--dim)}
+.todo{border-radius:14px;padding:14px 16px;background:var(--panel);border:1px solid var(--line)}
+.todo.user{border:2px solid var(--amber)}
+.todo p{margin:0}
+.todo small{display:block;color:var(--dim);margin-top:4px;font-size:13px}
+.err{background:color-mix(in srgb,var(--red) 16%,var(--panel));border:2px solid var(--red);border-radius:14px;padding:12px 16px;font-weight:500}
+.slots{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
+.slots li{flex:1 1 7em;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center}
+.slots li.active{border:2px solid var(--ink)}
+.slots li.empty{opacity:.55}
+.dot{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line)}
+.slots b{display:block;font-weight:500;font-size:15px}
+.slots span{font-size:13px;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;color:var(--dim);font-size:14px}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:8px 18px;border-radius:12px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.empty-note{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:24px;text-align:center;color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:600px){.fig{min-height:230px}}
+@media(prefers-reduced-motion:no-preference){.nozzle{transition:transform .8s ease}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">הדפסה</h1>
+    <span class="age" id="age">מתחבר…</span>
+  </header>
+  <div class="stale" id="stale" hidden>האפליקציה במק לא מעדכנת. פתח את אפליקציית "הדפסה" במק כדי שהמצב כאן יתעדכן.</div>
+  <div class="empty-note" id="empty" hidden></div>
+  <ol class="stages" id="stages" aria-label="שלבים"></ol>
+  <div class="err" id="err" hidden></div>
+  <div class="todo" id="todo" hidden><p id="todoText"></p><small id="todoHint" hidden>ענה בצ׳אט של Claude.</small></div>
+  <section class="top" id="top">
+    <div class="fig" id="fig" role="img" aria-label="החלק על משטח ההדפסה"><svg id="plate"></svg></div>
+    <div class="figs">
+      <div class="big" id="pct">–</div>
+      <div class="state" id="state">–</div>
+      <div class="rows" id="rows"></div>
+      <a class="btn ghost" id="viewer" hidden target="_blank" rel="noopener">⤢ תלת-ממד</a>
+    </div>
+  </section>
+  <ol class="slots" id="slots" aria-label="גלילי חוט"></ol>
+  <footer class="bar">
+    <span id="mode">התצוגה מתעדכנת מהמק.</span>
+    <button id="start" hidden>התחל לעדכן</button>
+    <button class="ghost" id="install" hidden></button>
+  </footer>
+</main>
+<script type="module">
+import { merge, shouldWrite, statusDue, toolkitPath, viewOf, STAGES } from './logic.js'
+{
+const $ = id => document.getElementById(id)
+const STAGE_LABELS = { idea: 'רעיון', model: 'מודל', size: 'גודל', slice: 'חיתוך', ready: 'מוכן להדפסה', printing: 'הדפסה', feedback: 'משוב' }
+const DOC = 'print/now'
+let doc = null
+let gotData = false
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text != null) e.textContent = text
+  return e
+}
+
+function drawPlate(v) {
+  const s = $('plate')
+  const W = s.clientWidth, H = s.clientHeight
+  if (!W || !H) return
+  const NS = 'http://www.w3.org/2000/svg'
+  s.replaceChildren()
+  const add = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); s.appendChild(n); return n }
+  const floor = H - 40, partW = Math.min(W * 0.46, 220), x0 = (W - partW) / 2
+  const maxH = floor - 70
+  const p = v.progress == null ? (v.stage === 'printing' ? 0 : null) : v.progress / 100
+  add('rect', { x: W * 0.08, y: floor, width: W * 0.84, height: 14, rx: 4, fill: '#3a3e45' })
+  add('rect', { x: W * 0.08, y: floor + 14, width: W * 0.84, height: 6, fill: '#000', opacity: .35 })
+  const active = v.slots?.find(sl => sl.active)
+  const colour = active?.colour ?? '#d9d4c7'
+  if (p != null) {
+    const h = Math.max(2, maxH * p), layers = Math.max(1, Math.round(h / 6))
+    for (let i = 0; i < layers; i++) {
+      const y = floor - (i + 1) * (h / layers)
+      add('rect', { x: x0, y, width: partW, height: h / layers - 1, rx: 2, fill: colour, opacity: (0.75 + 0.25 * (i % 2)).toFixed(2) })
+    }
+    add('rect', { x: x0, y: floor - maxH, width: partW, height: maxH, rx: 3, fill: 'none', stroke: '#ffffff', 'stroke-opacity': .18, 'stroke-dasharray': '4 6' })
+    const ny = floor - h - 4
+    const g = add('g', { class: 'nozzle' })
+    g.setAttribute('transform', `translate(${x0 + partW * 0.62},${ny})`)
+    const tri = document.createElementNS(NS, 'path'); tri.setAttribute('d', 'M-14,-34 h28 v16 l-8,10 h-12 l-8,-10 z'); tri.setAttribute('fill', '#c9ccd1'); g.appendChild(tri)
+    const tip = document.createElementNS(NS, 'path'); tip.setAttribute('d', 'M-4,-8 h8 l-4,8 z'); tip.setAttribute('fill', colour); g.appendChild(tip)
+  } else {
+    const t = add('text', { x: W / 2, y: floor - maxH / 2, 'text-anchor': 'middle', fill: '#9aa0a8', 'font-size': 16 })
+    t.textContent = 'המשטח פנוי'
+  }
+}
+
+function render() {
+  const v = viewOf(doc, Date.now())
+  const none = v.empty === 'none'
+  $('age').textContent = none ? (gotData ? '' : 'מתחבר…') : v.ageText
+  $('stale').hidden = none || !v.stale
+  $('empty').hidden = !v.empty
+  $('empty').textContent = v.empty === 'none'
+    ? (gotData ? 'אין עדיין נתונים. פתח את אפליקציית "הדפסה" במק ולחץ "התחל לעדכן".' : 'טוען…')
+    : 'אין פרויקט פעיל. המדפסת למטה.'
+  $('title').textContent = v.title || 'הדפסה'
+  const stages = $('stages')
+  stages.hidden = !!v.empty
+  stages.replaceChildren(...STAGES.map(s => el('li', s === v.stage ? 'on' : '', STAGE_LABELS[s])))
+  $('err').hidden = !v.error
+  $('err').textContent = v.error ? `שגיאה במדפסת: ${v.error}` : ''
+  $('todo').hidden = !v.todo
+  $('todo').className = 'todo' + (v.todo?.who === 'user' ? ' user' : '')
+  $('todoText').textContent = v.todo?.text ?? ''
+  $('todoHint').hidden = v.todo?.who !== 'user'
+  $('top').hidden = none
+  $('pct').hidden = v.progress == null
+  $('pct').textContent = v.progress == null ? '' : `${v.progress}%`
+  $('state').textContent = v.stateText ?? '–'
+  const cells = [
+    [v.layerText, 'שכבה'], [v.remainingText, 'נשאר'], [v.endsText, 'מסתיים ב'],
+    [v.temps?.nozzle, 'ראש ההדפסה'], [v.temps?.bed, 'משטח'],
+  ].filter(([val]) => val)
+  $('rows').replaceChildren(...cells.map(([val, label]) => {
+    const c = el('div', 'cell'); c.append(el('b', '', label === 'שכבה' ? val.replace('שכבה ', '') : val), el('span', '', label)); return c
+  }))
+  const viewer = $('viewer')
+  viewer.hidden = !v.viewerUrl
+  if (v.viewerUrl) viewer.href = v.viewerUrl
+  $('slots').replaceChildren(...(v.slots ?? []).map(sl => {
+    const li = el('li', [sl.active ? 'active' : '', sl.empty ? 'empty' : ''].join(' ').trim())
+    const dot = el('span', 'dot'); dot.style.background = sl.colour
+    const txt = el('div'); txt.append(el('b', '', `גליל ${sl.slot}`), el('span', '', sl.empty ? 'ריק' : sl.active ? `${sl.material} · בשימוש` : sl.material))
+    li.append(dot, txt); return li
+  }))
+  if (!none) drawPlate(v)
+}
+
+const plateObserver = new ResizeObserver(() => { if (doc) drawPlate(viewOf(doc, Date.now())) })
+plateObserver.observe($('fig'))
+render()
+setInterval(render, 1000)
+
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.fillStyle = '#16181b'; g.beginPath(); g.roundRect(0, 0, 256, 256, 56); g.fill()
+  g.fillStyle = '#3a3e45'; g.fillRect(36, 200, 184, 16)
+  const cols = ['#f2a81d', '#e0483e', '#2fa36b', '#f1efe9']
+  for (let i = 0; i < 8; i++) { g.fillStyle = cols[i % 4]; g.fillRect(78, 186 - i * 14, 100, 11) }
+  g.fillStyle = '#c9ccd1'; g.beginPath(); g.moveTo(112, 40); g.lineTo(152, 40); g.lineTo(152, 62); g.lineTo(140, 76); g.lineTo(124, 76); g.lineTo(112, 62); g.closePath(); g.fill()
+  return c.toDataURL('image/png')
+}
+
+async function bridge(desktop, db, ref) {
+  const say = t => { $('mode').textContent = t }
+  let installed
+  try { installed = JSON.parse(await desktop.fs.readFile('~/.claude/plugins/installed_plugins.json', 'utf8')) } catch { installed = null }
+  const tk = toolkitPath(installed)
+  if (!tk || tk.includes("'")) { say('התוסף 3d-print לא מותקן במחשב הזה.'); return }
+  try { await desktop.tray.set({ title: 'הדפסה', toolTip: 'מצב ההדפסה', click: () => desktop.window.show() }) } catch {}
+  let last = doc
+  let tray = ''
+  const tick = async () => {
+    const now = Date.now()
+    try {
+      const cmd = `/bin/zsh -lc 'uv run --quiet --project "${tk}" 3dp app snapshot${statusDue(last, now) ? ' --status' : ''}'`
+      const r = await desktop.childProcess.exec(cmd, { timeout: 30000 })
+      const env = JSON.parse(r.stdout)
+      if (!env.ok) throw new Error(env.error || 'toolkit error')
+      const next = merge(last, env.outputs, now)
+      if (shouldWrite(last, next, now)) { await ref.set(next); last = next }
+      const v = viewOf(next, now)
+      const t = v.running && v.progress != null ? `🖨 ${v.progress}%` : 'הדפסה'
+      if (t !== tray) { tray = t; desktop.tray.set({ title: t, toolTip: 'מצב ההדפסה', click: () => desktop.window.show() }).catch(() => {}) }
+      say('מעדכן מהמק. אפשר לסגור את החלון; האפליקציה ממשיכה מסרגל התפריטים.')
+    } catch (e) {
+      say(`לא הצלחתי לקרוא את המצב: ${String(e?.message ?? e).slice(0, 140)}`)
+    }
+    setTimeout(tick, 5000)
+  }
+  tick()
+}
+
+async function start() {
+  const db = await window.claude?.use?.('db')
+  if (!db) { $('mode').textContent = 'אין חיבור לנתונים. היכנס ל-Claude.'; gotData = true; render(); return }
+  const ref = db.doc(DOC)
+  const timer = setTimeout(() => { gotData = true; render() }, 10000)
+  ref.onSnapshot(snap => {
+    if (!snap.metadata.fromCache) clearTimeout(timer)
+    gotData = true
+    doc = snap.exists ? snap.data() : null
+    render()
+  }, () => { clearTimeout(timer); gotData = true; render() })
+
+  const desktop = await window.claude.use('desktop')
+  if (desktop?.fs) {
+    desktop.app.dock.setIcon(drawIcon()).catch(() => {})
+    const go = $('start')
+    const begin = async () => {
+      go.hidden = true
+      try {
+        const p = await desktop.permissions.request(['full-access', 'menu-bar'])
+        if (p['full-access'] !== 'granted') { go.hidden = false; $('mode').textContent = 'בלי גישה מלאה האפליקציה לא יכולה לקרוא את המדפסת.'; return }
+      } catch { go.hidden = false; return }
+      bridge(desktop, db, ref)
+    }
+    let state = 'prompt'
+    try { state = await desktop.permissions.state('full-access') } catch {}
+    if (state === 'granted') bridge(desktop, db, ref)
+    else { go.hidden = false; go.onclick = begin; $('mode').textContent = 'האפליקציה במק מעדכנת את המצב לכל המכשירים.' }
+    return
+  }
+  const install = $('install')
+  const offer = async st => {
+    if (st === 'available') { install.textContent = 'התקן כאפליקציה במק'; install.hidden = false; install.onclick = () => desktop.install.request().then(offer, () => {}) }
+    else if (st === 'installed' && desktop.install.open) { install.textContent = 'פתח את האפליקציה'; install.hidden = false; install.onclick = () => desktop.install.open().catch(() => {}) }
+    else if (st === 'installed') install.hidden = true
+  }
+  try { await offer(await desktop?.install?.state()) } catch {}
+}
+start()
+}
+</script>
+</body>
+</html>
