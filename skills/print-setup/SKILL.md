@@ -35,6 +35,14 @@ Run `3dp env --check` and show the result as a short list in plain words (✅ / 
 - **slicing templates:** never send the user to OrcaSlicer. Look for an existing export (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`) and run `3dp setup --from "<file>" --material PLA`. Only if none exists, explain in one sentence what's missing and ask how to proceed.
 - **user profile:** ask two things, each with a recommended answer: the preferred language for replies and screens, and who uses the projects (roles such as "parent" or "child learner"; no real names needed). Write `~/.config/3d-print/user.md` (mode 600) with `## Language`, `## Household` and `## Per project` sections. For a right-to-left language, include the formatting rule: start every line with a word in that language, or an RLM mark (U+200F) before Latin text, numbers or code, and avoid tables.
 
+## Step 2b: the הדפסה app (phone, second screen, Claude desktop)
+
+The app shows the print pane's state anywhere: installed from Claude desktop on the Mac it reads the printer and saves a snapshot; opened in a browser or the Claude phone app it shows that snapshot, live. It is view-only.
+
+1. Run `3dp app where`. If `url` is set and `stale` is false, skip to 3.
+2. Publish `${CLAUDE_PLUGIN_ROOT}/app/index.html` and `logic.js` with `publish_files` (title "הדפסה", icon "printer"; if the files have more than one hard link, copy them to a scratch folder first). For an existing app (`slug` set) pass `slug` and `base_version` from `list_files`. Then `declare_capabilities` with exactly `{"db": {"rules": [{"path": "print", "read": "owner", "write": "owner"}]}, "desktop": {}}`, then `3dp app set --slug <slug> --url <url>`.
+3. Give the user the URL with two lines: in Claude desktop open it and choose **Install as app** (then **התחל לעדכן** once); open the same link in the Claude phone app to watch a print. The pane's **↗ אפליקציה** button opens it too.
+
 ## Step 3: confirm and record
 
 Run `3dp env --check` again. When `ready` is true, say so in one line and suggest the next step: "start a print project" (`print-project`). Otherwise list what's still open and why.

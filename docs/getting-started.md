@@ -38,6 +38,8 @@ Or check by hand:
 1. Type `/mcp`: `ad5x` should say **connected**.
 2. Ask **"What's the printer status?"** You should get the printer state and the four filament slots.
 
+**Watch prints from your phone or a second screen:** setup gives you a link to the **הדפסה** app. In Claude desktop open it, choose **Install as app**, and click **התחל לעדכן** once. Open the same link in the Claude phone app to see the print.
+
 Something failed? See [Troubleshooting](troubleshooting.md). Otherwise say **"start a print project"**, or read [Printing](printing.md).
 
 *For developers:* the plugin is off in its own repo. To try the working copy, run `claude --plugin-dir "/path/to/3d-print"`.

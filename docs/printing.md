@@ -23,6 +23,8 @@ A pane titled **הדפסה** opens when a project starts, and pops up again when
 
 When a print is ready, choose the filament for each colour, tick **the plate is empty and clean**, and press **הדפס**. The pane sends your choice to Claude, which uploads, checks and starts the print and reports in the chat. The pane never sends commands to the printer itself. If it's closed, type `/print-pane`.
 
+**On your phone or a second screen:** the pane's **↗ אפליקציה** button opens the **הדפסה** app: the same state in its own window. Install it once from Claude desktop (setup gives you the link); while it runs on the Mac (it stays in the menu bar when you close its window), the same link in the Claude phone app or any browser shows the print live, with how old the reading is. It only shows: printing, choosing filament and replies stay in the chat with Claude.
+
 In VS Code, make the Claude panel at least 800 pixels wide: the pane then sits beside the chat at full height, and you can drag its edge. In a narrower panel it sits above the prompt, 12 lines tall.
 
 While a print runs, a short status line above the prompt shows progress, and a notice appears when the print starts, pauses, finishes or hits an error.
