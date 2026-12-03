@@ -9,7 +9,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from print3d import panestate, pipeline, status
+from print3d import appsnap, panestate, pipeline, status
 from print3d.config import load_printer_config
 from print3d.config import projects_dir
 from print3d.environment import run_env
@@ -67,6 +67,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status", help="printer state as JSON (read-only)")
     p = sub.add_parser("reslice", help="slice a project as saved in OrcaSlicer and package it again")
     p.add_argument("project", type=Path)
+    p = sub.add_parser("app", help="the הדפסה app: its snapshot and where it is published")
+    app = p.add_subparsers(dest="app_command", required=True)
+    p = app.add_parser("snapshot", help="what the app shows, without paths or secrets")
+    p.add_argument("--status", action="store_true", help="also poll the printer")
+    app.add_parser("where", help="the app's URL and whether its files changed since publishing")
+    p = app.add_parser("set", help="record where the app is published")
+    p.add_argument("--slug", required=True)
+    p.add_argument("--url", required=True)
     p = sub.add_parser("pane", help="the print pane's state file")
     pane = p.add_subparsers(dest="pane_command", required=True)
     pane.add_parser("where", help="print the state file's path")
@@ -97,6 +105,22 @@ def _project_inputs(a):
     filaments = pipeline.make_filaments(a.colour, a.material)
     return (parts, filaments, a.material, a.out, pipeline.parse_bed_centre(a.bed_centre),
             a.title, pipeline.parse_overrides(a.overrides))
+
+
+def _app(a) -> dict:
+    if a.app_command == "where":
+        return appsnap.app_where()
+    if a.app_command == "set":
+        return appsnap.app_set(a.slug, a.url)
+    pane = panestate.read_state()
+    build = None
+    if pane and pane.get("build"):
+        try:
+            build = json.loads(Path(pane["build"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            build = None
+    printer = status.read_status(load_printer_config()) if a.status else None
+    return appsnap.snapshot(pane, build, printer)
 
 
 def _pane(a) -> dict:
@@ -139,6 +163,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         return _pane(a), None
     if a.command == "reslice":
         return pipeline.reslice(a.project), None
+    if a.command == "app":
+        return _app(a), None
     if a.command == "status":
         return status.read_status(load_printer_config()), None
     if a.command == "env":
