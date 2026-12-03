@@ -96,3 +96,11 @@ def test_find_projects_includes_grouped_and_skips_private(tmp_path):
         (tmp_path / d).mkdir(parents=True)
         (tmp_path / d / "PROJECT.md").write_text("# x")
     assert find_projects(tmp_path) == [tmp_path / "a", tmp_path / "group/b"]
+
+
+def test_enable_plugin_respects_an_explicit_off(tmp_path):
+    p = tmp_path / ".claude/settings.json"
+    p.parent.mkdir()
+    p.write_text(json.dumps({"enabledPlugins": {"3d-print@3d-print": False}}))
+    assert enable_plugin(tmp_path) is False
+    assert json.loads(p.read_text())["enabledPlugins"]["3d-print@3d-print"] is False

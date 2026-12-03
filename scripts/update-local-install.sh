@@ -15,7 +15,7 @@ fi
 scope_to_projects() {
   claude plugin disable 3d-print@3d-print --scope user >/dev/null 2>&1 || true
   uv run --quiet --project toolkit 3dp env --projects \
-    | python3 -c 'import json,sys; o=json.load(sys.stdin)["outputs"]; print("Enabled in the projects folder and", len(o.get("projects", [])), "projects:"); [print("  " + p) for p in o.get("projects", [])]'
+    | python3 -c 'import json,sys; o=json.load(sys.stdin)["outputs"]; print("Enabled in the projects folder and", len(o.get("projects", [])), "projects:"); [print("  " + p) for p in o.get("projects", [])]; [print("  skipped " + s["path"] + ": " + s["reason"]) for s in o.get("skipped", [])]'
 }
 if [ -z "$have" ]; then
   claude plugin validate . && claude plugin install 3d-print@3d-print --scope user

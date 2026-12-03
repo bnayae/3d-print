@@ -97,3 +97,17 @@ def test_env_projects_refreshes_old_project(env, capsys):
     assert out["outputs"]["projects"] == [str(old)]
     assert (old / ".claude/settings.json").is_file()
     assert BEGIN in (old / "CLAUDE.md").read_text()
+
+
+def test_env_projects_skips_a_broken_settings_file(env, capsys):
+    root = env / "projects"
+    for name in ("a", "b"):
+        (root / name).mkdir(parents=True)
+        (root / name / "PROJECT.md").write_text("# x")
+    (root / "a/.claude").mkdir()
+    (root / "a/.claude/settings.json").write_text("{ // not json")
+    code, out = run(capsys, "env", "--projects")
+    assert out["ok"] is True
+    assert out["outputs"]["projects"] == [str(root / "b")]
+    assert out["outputs"]["skipped"][0]["path"] == str(root / "a")
+    assert (root / "a/.claude/settings.json").read_text() == "{ // not json"

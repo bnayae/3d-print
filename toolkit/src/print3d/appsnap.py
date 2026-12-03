@@ -17,7 +17,8 @@ from print3d.errors import BadInput
 
 APP_DIR = Path(__file__).resolve().parents[3] / "app"
 APP_FILES = ("index.html", "logic.js")
-STATUS_KEYS = ("reachable", "state", "checked_at", "reason", "progress", "layer", "layers", "elapsed_s",
+# Not "reason" (an unreachable printer's reason names its LAN address) nor "checked_at" (unused).
+STATUS_KEYS = ("reachable", "state", "progress", "layer", "layers", "elapsed_s",
                "remaining_s", "nozzle", "bed", "error", "file", "slots", "active_slot")
 BUILD_KEYS = ("seconds", "total_g", "colours", "mapping")
 

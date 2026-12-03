@@ -79,18 +79,18 @@ def enable_plugin(dir: Path) -> bool:
     """Turn the plugin on for Claude sessions in `dir` (its .claude/settings.json); other keys are kept.
 
     The plugin is installed for the user but disabled there, so it loads only where this is set.
-    Returns True when the file changed.
+    An explicit false (the user turned it off here) is kept. Returns True when the file changed.
     """
     path = settings_path(dir)
-    if plugin_enabled(dir):
-        return False
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))  # ValueError for a broken file: never overwrite it
     except OSError:
         data = {}
     if not isinstance(data, dict):
-        data = {}
+        raise ValueError(f"{path} is not a JSON object")
     plugins = data.get("enabledPlugins")
+    if isinstance(plugins, dict) and PLUGIN_ID in plugins:
+        return False  # on already, or turned off on purpose by the user
     data["enabledPlugins"] = {**(plugins if isinstance(plugins, dict) else {}), PLUGIN_ID: True}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -99,10 +99,15 @@ def run_env(write: bool, projects: bool = False) -> dict:
         if enable_plugin(root):
             written.append(str(settings_path(root)))
     refreshed: list[str] = []
+    skipped: list[dict] = []
     if write and projects:
         for project in find_projects(root):
+            try:
+                enable_plugin(project)
+            except ValueError as e:  # a settings file we can't read: leave it, report it, go on
+                skipped.append({"path": str(project), "reason": str(e)})
+                continue
             upsert_block(project / "CLAUDE.md", PROJECT_CLAUDE_MD)
-            enable_plugin(project)
             refreshed.append(str(project))
 
     ignore_ok = (root / ".gitignore").is_file() and f"{PRIVATE_DIR}/" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -124,4 +129,5 @@ def run_env(write: bool, projects: bool = False) -> dict:
            "ready": all(c.ok for c in checks)}
     if projects:
         out["projects"] = refreshed
+        out["skipped"] = skipped
     return out

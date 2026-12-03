@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { HEARTBEAT_MS, STALE_MS, ageText, merge, shouldWrite, statusDue, toolkitPath, viewOf } from './logic.js'
+import { HEARTBEAT_MS, STALE_MS, ageText, bridgeStep, merge, shouldWrite, statusDue, toolkitPath, viewOf } from './logic.js'
 
 const NOW = Date.UTC(2026, 11, 3, 10, 0, 0)
 const PRINTING = { reachable: true, state: 'printing', progress: 0.42, layer: 30, layers: 120, remaining_s: 3600,
@@ -101,4 +101,30 @@ test('ageText wording', () => {
   assert.equal(ageText(NOW - 40_000, NOW), 'עודכן לפני 40 שניות')
   assert.equal(ageText(NOW - 3 * 60_000, NOW), 'עודכן לפני 3 דקות')
   assert.equal(ageText(NOW - 2 * 3_600_000, NOW), 'עודכן לפני 2 שעות')
+})
+
+test('viewOf: a stale doc never looks live', () => {
+  const v = viewOf({ ...DOC, bridge_at: NOW - 3 * 3_600_000, status_at: NOW - 3 * 3_600_000 }, NOW)
+  assert.equal(v.stale, true)
+  assert.equal(v.remainingText, null)
+  assert.equal(v.endsText, null)
+  assert.equal(v.progressOld, true)
+})
+
+test('viewOf: the end time comes from when the printer was read, not from now', () => {
+  const at = NOW - 60_000
+  const a = viewOf({ ...DOC, status_at: at, bridge_at: NOW - 1000 }, NOW)
+  const b = viewOf({ ...DOC, status_at: at, bridge_at: NOW - 1000 }, NOW + 50_000)
+  assert.equal(a.endsText, b.endsText)
+})
+
+test('bridgeStep: an unchanged reading is not written, and the printer is not polled again at once', () => {
+  let state = { last: null, written: null }
+  let step = bridgeStep(state, { pane: DOC.pane, build: null, status: PRINTING }, NOW)
+  assert.ok(step.write)
+  state = step.state
+  step = bridgeStep(state, { pane: DOC.pane, build: null, status: { ...PRINTING } }, NOW + 10_000)
+  assert.equal(step.write, null)
+  assert.equal(statusDue(step.state.last, NOW + 15_000), false)
+  assert.equal(statusDue(step.state.last, NOW + 20_000), true)
 })

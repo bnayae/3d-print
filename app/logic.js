@@ -47,6 +47,14 @@ export function shouldWrite(prevDoc, nextDoc, nowMs) {
   return nowMs - (prevDoc.bridge_at ?? 0) >= HEARTBEAT_MS
 }
 
+/** One bridge tick: the latest reading always moves on (so the printer isn't polled again at once);
+ *  `write` is the doc to save, or null when it would repeat the last saved one before the heartbeat. */
+export function bridgeStep(state, snap, nowMs) {
+  const last = merge(state.last, snap, nowMs)
+  const write = shouldWrite(state.written, last, nowMs) ? last : null
+  return { state: { last, written: write ?? state.written }, write }
+}
+
 /** Poll the printer every 10 s while a print runs, every 60 s otherwise. */
 export function statusDue(doc, nowMs) {
   if (!doc?.status_at) return true
@@ -101,6 +109,10 @@ export function viewOf(doc, nowMs) {
   const running = isRunning(status)
   const reach = !!status?.reachable
   const stage = running ? 'printing' : pane?.stage ?? 'idea'
+  const stale = !doc.bridge_at || nowMs - doc.bridge_at > STALE_MS
+  const live = running && !stale
+  const progress = reach && typeof status.progress === 'number' && (running || status.state === 'completed')
+    ? Math.round(status.progress * 100) : null
   return {
     empty: pane ? null : 'no-project',
     title: pane?.title ?? '',
@@ -110,11 +122,12 @@ export function viewOf(doc, nowMs) {
     viewerUrl: typeof pane?.viewer_url === 'string' && pane.viewer_url.startsWith('https://') ? pane.viewer_url : null,
     stateText: stateText(status),
     running,
-    progress: reach && typeof status.progress === 'number' && (running || status.state === 'completed')
-      ? Math.round(status.progress * 100) : null,
+    progress,
+    /** The progress is from the last reading before the Mac app stopped updating. */
+    progressOld: stale && progress != null,
     layerText: running && status.layer != null && status.layers != null ? `שכבה ${status.layer}/${status.layers}` : null,
-    remainingText: running && status.remaining_s != null ? formatMinutes(status.remaining_s) : null,
-    endsText: running && status.remaining_s != null ? endsAt(nowMs, status.remaining_s) : null,
+    remainingText: live && status.remaining_s != null ? formatMinutes(status.remaining_s) : null,
+    endsText: live && status.remaining_s != null ? endsAt(doc.status_at ?? nowMs, status.remaining_s) : null,
     temps: reach ? { nozzle: temp(status.nozzle), bed: temp(status.bed) } : null,
     slots: reach ? (status.slots ?? []).map(s => ({
       slot: s.slot, colour: /^#[0-9a-fA-F]{6}$/.test(s.colour ?? '') ? s.colour : '#888888', material: s.material ?? '',
@@ -122,6 +135,6 @@ export function viewOf(doc, nowMs) {
     })) : [],
     error: reach && status.error ? String(status.error) : null,
     ageText: doc.bridge_at ? ageText(doc.bridge_at, nowMs) : '',
-    stale: !doc.bridge_at || nowMs - doc.bridge_at > STALE_MS,
+    stale,
   }
 }

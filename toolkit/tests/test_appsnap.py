@@ -102,3 +102,9 @@ def test_app_where_without_app_files_is_stale_not_an_error(homes, monkeypatch):
     app_set("slug-1", "https://claude.ai/artifact/slug-1")
     monkeypatch.setattr(appsnap, "APP_DIR", homes / "missing")
     assert app_where()["stale"] is True
+
+
+def test_snapshot_drops_reason_and_checked_at():
+    s = snapshot(None, None, {"reachable": False, "state": "offline", "checked_at": "t",
+                              "reason": "Could not reach the printer at 192.168.1.20:8898"})
+    assert s["status"] == {"reachable": False, "state": "offline"}
