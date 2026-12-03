@@ -62,8 +62,19 @@ FILAMENT_KEYS: frozenset[str] = frozenset({
     "activate_air_filtration_during_print", "activate_air_filtration_on_completion",
     "additional_fan_full_speed_layer", "close_additional_fan_first_x_layers",
     "long_retractions_when_cut", "retraction_distances_when_cut", "initial_layer_fan_speed",
+    "long_retractions_when_ec", "retraction_distances_when_ec",
 })
 NOT_PER_FILAMENT = frozenset({"filament_map_2"})
+
+
+def _is_filament_key(key: str) -> bool:
+    return key not in NOT_PER_FILAMENT and (key.startswith("filament_") or key in FILAMENT_KEYS)
+
+
+def _name_in_diff(diff: list[str], index: int, key: str) -> None:
+    names = [x for x in diff[index].split(";") if x]
+    if key not in names:
+        diff[index] = ";".join(names + [key])
 
 
 def _binary_stl(data: bytes) -> np.ndarray | None:
@@ -151,7 +162,7 @@ def widen_settings(
     if n < 1:
         raise BadInput("At least one filament is required")
     for k, v in cfg.items():
-        if isinstance(v, list) and len(v) == 1 and k not in NOT_PER_FILAMENT and (k.startswith("filament_") or k in FILAMENT_KEYS):
+        if isinstance(v, list) and len(v) == 1 and _is_filament_key(k):
             cfg[k] = v * n
     cfg["filament_colour"] = [f.colour for f in filaments]
     if "filament_type" in cfg:
@@ -163,11 +174,25 @@ def widen_settings(
         raise BadInput(f"flush matrix must be {n}x{n}")
     cfg["flush_volumes_matrix"] = [str(x) for row in flush for x in row]
     cfg["flush_volumes_vector"] = ["140"] * (2 * n)
-    if "different_settings_to_system" in cfg:
-        cfg["different_settings_to_system"] = [cfg["different_settings_to_system"][0]] + [""] * (n + 1)
+    # OrcaSlicer's CLI reloads the system presets and keeps a project value only when this list
+    # names its key, in the entry of its preset: [process, filament 1..n, printer]. A key named
+    # in the wrong entry is silently sliced at the preset value.
+    diff = cfg.get("different_settings_to_system")
+    if diff:
+        # Every filament is widened from filament 1, so it carries filament 1's names too.
+        filament = diff[1] if len(diff) > 2 else ""
+        printer = diff[-1] if len(diff) > 1 else ""
+        diff = cfg["different_settings_to_system"] = [diff[0]] + [filament] * n + [printer]
     for k, v in (overrides or {}).items():
         if k in cfg:
             cfg[k] = [v] * len(cfg[k]) if isinstance(cfg[k], list) else v
+            if diff:
+                # Process and printer keys can't be told apart by name; naming a key in both
+                # entries keeps it (checked with Orca 2.5.3) and the other entry ignores it.
+                # A filament key must not be named there: Orca then drops it, or with it in a
+                # filament entry too, fails to slice. pipeline.unapplied_overrides catches misses.
+                for i in (range(1, n + 1) if _is_filament_key(k) else (0, n + 1)):
+                    _name_in_diff(diff, i, k)
         elif warnings_out is not None:
             warnings_out.append(f"Unknown setting {k!r} ignored (not in the template)")
     return cfg

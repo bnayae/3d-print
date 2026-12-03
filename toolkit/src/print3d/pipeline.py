@@ -52,6 +52,31 @@ def parse_overrides(items: list[str]) -> dict[str, str]:
     return out
 
 
+def _same_value(a: str, b: str) -> bool:
+    try:
+        return abs(float(a) - float(b)) < 1e-6  # Orca writes 150 as 150.000
+    except ValueError:
+        return a.strip() == b.strip()
+
+
+def unapplied_overrides(gcode: str, overrides: dict[str, str]) -> list[str]:
+    """--set values that OrcaSlicer did not slice with, read from the settings the G-code echoes.
+
+    Orca keeps a project value only when the project's diff list names it in the right entry;
+    otherwise it slices at the system preset value without a word. A key the G-code does not echo
+    can't be checked and is skipped.
+    """
+    msgs = []
+    for key, want in overrides.items():
+        found = re.findall(rf"^; {re.escape(key)} = (.*)$", gcode, re.M)
+        if not found:
+            continue
+        got = found[-1].strip()
+        if not (_same_value(got, want) or all(_same_value(g, want) for g in got.split(","))):
+            msgs.append(f"Setting {key}={want} did not reach the G-code: OrcaSlicer sliced with {got}")
+    return msgs
+
+
 FIT_MARGIN = 5.0  # mm kept free on each side of the bed by --fit bed
 _SCALE_HINT = "Use --scale 0.8, --scale 80% or --scale X,Y,Z (e.g. 1,1,0.5), or --fit bed."
 
@@ -190,6 +215,8 @@ def build_all(
     package.unlink(missing_ok=True)
     create_project(parts, filaments, material, project, bed_centre, title, overrides, warnings, scale)
     res = slice_stage(project, project.parent / "slice")
+    if overrides:
+        warnings.extend(unapplied_overrides(Path(res.gcode).read_text(encoding="utf-8", errors="replace"), overrides))
     package_stage(res.gcode, project, package)
     info = {
         "seconds": res.seconds,

@@ -207,6 +207,47 @@ def test_per_filament_override_is_broadcast(tmp_path, template):
     assert s["layer_height"] == "0.28"
 
 
+def _diff_settings(diff):
+    return {"layer_height": "0.2", "z_hop": ["0.4"], "nozzle_temperature": ["210"],
+            "filament_colour": ["#FFFFFF"], "different_settings_to_system": diff}
+
+
+def _diff(overrides, n=2, diff=("", "", ""), msgs=None):
+    s = widen_settings(_diff_settings(list(diff)), [Filament(c) for c in COLOURS[:n]], None, overrides, msgs)
+    return [set(filter(None, e.split(";"))) for e in s["different_settings_to_system"]]
+
+
+def test_override_key_is_named_in_the_diff_list():
+    # OrcaSlicer's CLI reloads the system presets and keeps only the keys this list names:
+    # [process, filament 1..n, printer]. A key it does not name is silently sliced at the preset value.
+    process, f1, f2, printer = _diff({"layer_height": "0.12"})
+    assert "layer_height" in process
+    assert "layer_height" in printer  # a process or printer key can't be told apart by name: name it in both
+    assert not f1 and not f2
+
+
+def test_filament_override_is_named_in_every_filament_entry():
+    process, f1, f2, printer = _diff({"nozzle_temperature": "230"})
+    assert "nozzle_temperature" in f1 and "nozzle_temperature" in f2
+    assert not process and not printer
+
+
+def test_override_keeps_template_diffs_without_duplicates():
+    diff = ("sparse_infill_density;layer_height", "filament_flow_ratio", "retraction_length")
+    process, f1, f2, printer = _diff({"layer_height": "0.12", "z_hop": "0.6"}, diff=diff)
+    assert process == {"sparse_infill_density", "layer_height", "z_hop"}
+    assert f1 == f2 == {"filament_flow_ratio"}
+    assert printer == {"retraction_length", "layer_height", "z_hop"}
+    s = widen_settings(_diff_settings(list(diff)), [Filament("#000000")], None, {"layer_height": "0.12"})
+    assert s["different_settings_to_system"][0].split(";").count("layer_height") == 1
+
+
+def test_unknown_override_is_not_named_in_the_diff_list():
+    msgs: list[str] = []
+    assert _diff({"no_such_key": "1"}, msgs=msgs) == [set()] * 4
+    assert len(msgs) == 1
+
+
 def _tower(template, x="165", y="181", width=None, as_list=True):
     template.settings["wipe_tower_x"] = [x] if as_list else x
     template.settings["wipe_tower_y"] = [y] if as_list else y

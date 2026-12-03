@@ -92,5 +92,6 @@ Example (Hebrew user):
 
 - When the user accepts, continue with the matching stage skill: `prep-print` for slicing, uploading and starting; `print-watch` for a running print or a printer error. For stages without a skill yet (brief, find a model, design, optimize, feedback), guide the user directly in the same spirit: ask only the questions that change the outcome.
 - Material: PLA by default, but confirm it. If the brief points to another material (heat → PETG/ASA, flexible → TPU), say so and explain why; that material needs a template first (`3dp setup --from <file> --material <name>`), see `prep-print`.
+- Colours: when we design the model, give each colour its own part where the design allows (a lid, an insert, a badge that glues or snaps on), so each colour prints on its own plate with no colour changes. Keep colour that must sit inside one part to a few layers (top or bottom face, a band) rather than up the whole height. See `prep-print`'s `references/colour-plan.md`.
 - Third-party models: record licence, author and source URL in **Source model** and show them to the user.
 - Update **Status** and **Next step** in `PROJECT.md` whenever a stage finishes; add every decision with its reason to **Decisions** in `SPEC.md`. Keep entries short.

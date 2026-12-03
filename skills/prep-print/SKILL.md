@@ -37,10 +37,11 @@ Quote every path (spaces and Hebrew are common). Each command prints one JSON en
 
 1. **Material:** PLA unless `SPEC.md` says otherwise. Another material needs its own template first (see Step 3c, no template).
 2. **Parts and colours:** the STL files in `source/` (`3dp inspect "<file>"` when unsure) and each part's colour from `SPEC.md` Requirements.
-3. **Slots:** call `ifs_slots`. Number filaments in order of first use (filament 1, 2, ...; each is one `--colour`). Map each filament to the slot that already holds its colour; otherwise tool i → slot i+1.
-4. Only if a needed colour is **not loaded**: ask the user to place that spool and insert the tip (hands-on), then record it with `set_slot(slot, material, colour)` (routine). This is the only question in this step.
+3. **Colour plan (every model with more than one colour):** the fewest colour changes for the result asked for. Changing colour on every layer, or often, is bad practice: each change purges filament, adds time and is one more chance of a failed feed. Count the layers where colours overlap. When the colours are on separate parts, print each colour's parts on their own plate, one plate after another, instead of all on one plate. Decide, state the plan with its numbers in one line, and build per plate. How to count, choose and run several plates: `references/colour-plan.md`.
+4. **Slots:** call `ifs_slots`. Number filaments in order of first use (filament 1, 2, ...; each is one `--colour`). Map each filament to the slot that already holds its colour; otherwise tool i → slot i+1.
+5. Only if a needed colour is **not loaded**: ask the user to place that spool and insert the tip (hands-on), then record it with `set_slot(slot, material, colour)` (routine). This is the only question in this step.
 
-Show the result as one line in the Step 3a message, e.g. "white → slot 1, red → slot 2, PLA".
+Show the result as one line in the Step 3a message, e.g. "white → slot 1, red → slot 2, PLA", plus the colour plan line when there are several plates.
 
 ## Step 2: test piece first? (only for mechanisms)
 
@@ -89,6 +90,7 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 - Scale: `--scale` takes one factor (`0.8` or `80%`) or X,Y,Z factors from the viewer's choice; `--fit bed` picks the largest size that fits with a 5 mm margin. Never both.
 - Optional: `--set key=value` for slicer overrides (e.g. `--set layer_height=0.12`, or the designer's settings from a downloaded 3MF), `--bed-centre X,Y` (default 110,110), `--title`.
 - Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g` per filament, `total_g`, `colours`, `tool_count`, `mapping`, `scale`). `3dp preview` also writes the pane's model pictures (`preview/pane/`).
+- Warning "Setting X=… did not reach the G-code" → OrcaSlicer sliced that setting at its preset value, so the file isn't what was asked for. Don't print it: tell the user which setting and the value used, and report it as a toolkit bug.
 - Warning "Parts overlap the prime tower" → rebuild with `--bed-centre 100,100` (the prime tower is the small block that cleans the nozzle between colours).
 - Orca error "empty first layer" → the model doesn't sit flat or the mesh has a gap at the bottom. Check the orientation (`3dp inspect`), never delete faces to "clean" a mesh, and retry.
 - **Exit 3 with a setup hint (no template):** never send the user to OrcaSlicer. Look for an OrcaSlicer export already on the disk (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`), run `3dp setup --from "<file>" --material PLA`, and build again. Only if none exists, explain in one sentence what's missing and ask how they want to proceed.
@@ -137,12 +139,13 @@ After the OK, in one go:
 3. If the state is completed or cancelled: `clear_plate`, then verify `printer_status` shows ready.
 4. `start_print(file_name, mappings, leveling, flow_calibration, first_layer_inspection)`. The mapping is required even for a single-colour file; it tells the printer which slot to feed from.
 5. Verify: `printer_status` shows printing; a `camera_snapshot` once the first layer is down.
-6. Report in two lines: started, about how long, when to look. Update **Status** in `PROJECT.md`, and hand over to `print-watch`.
+6. Report in two lines: started, about how long, when to look (and, with several plates, which plate this is and what comes next). Update **Status** in `PROJECT.md`, and hand over to `print-watch`. The next plate starts again at Step 3c once this one finished and the plate was cleared.
 7. **Pane:** `--stage printing --todo-none`. The pane and the band above the prompt now follow the print by themselves.
 
 If any call fails, use `print-watch`'s `references/recovery.md`. A retry of upload, clear plate or start needs a fresh OK.
 
 ## Additional resources
 
+- **`references/colour-plan.md`**: the fewest colour changes: counting them, one colour per plate for separate parts, and printing several plates in turn.
 - **`references/ready-to-print.md`**: the Step 4 message, when each reminder applies, and how the start options are chosen.
 - **`../print-watch/references/recovery.md`**: what to do when an upload, start or filament feed fails.
