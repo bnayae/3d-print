@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from print3d.managed import upsert_block
 
+PLUGIN_ID = "3d-print@3d-print"
 PRIVATE_DIR = "_private"  # personal details; ignored by git at the projects-folder root
 
 SECTIONS = (
@@ -57,7 +59,53 @@ def init_project(dir: Path, title: str) -> Path:
     spec = "".join(f"\n## {name}\n\n_{hint}_\n" for name, hint in SPEC_SECTIONS)
     _write_if_missing(dir / "SPEC.md", f"# {title}\n{spec}")
     upsert_block(dir / "CLAUDE.md", PROJECT_CLAUDE_MD)
+    enable_plugin(dir)
     return dir
+
+
+def settings_path(dir: Path) -> Path:
+    return Path(dir) / ".claude" / "settings.json"
+
+
+def plugin_enabled(dir: Path) -> bool:
+    try:
+        data = json.loads(settings_path(dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and (data.get("enabledPlugins") or {}).get(PLUGIN_ID) is True
+
+
+def enable_plugin(dir: Path) -> bool:
+    """Turn the plugin on for Claude sessions in `dir` (its .claude/settings.json); other keys are kept.
+
+    The plugin is installed for the user but disabled there, so it loads only where this is set.
+    Returns True when the file changed.
+    """
+    path = settings_path(dir)
+    if plugin_enabled(dir):
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    plugins = data.get("enabledPlugins")
+    data["enabledPlugins"] = {**(plugins if isinstance(plugins, dict) else {}), PLUGIN_ID: True}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True
+
+
+def find_projects(root: Path) -> list[Path]:
+    """Every folder under `root` with a PROJECT.md (grouping folders allowed), skipping _private and dot folders."""
+    root = Path(root)
+    found = []
+    for marker in root.rglob("PROJECT.md"):
+        rel = marker.parent.relative_to(root).parts
+        if marker.parent != root and not any(p == PRIVATE_DIR or p.startswith(".") for p in rel):
+            found.append(marker.parent)
+    return sorted(found)
 
 
 _IGNORE_BLOCK = (

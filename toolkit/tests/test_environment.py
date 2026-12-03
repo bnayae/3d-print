@@ -74,3 +74,26 @@ def test_env_lists_templates_and_missing_printer_keys(env, capsys):
     c = checks(out)
     assert not c["printer config"]["ok"] and "AD5X_SERIAL" in c["printer config"]["detail"]
     assert c["slicing templates"]["ok"] and "PLA" in c["slicing templates"]["detail"]
+
+
+def test_env_enables_plugin_in_projects_folder(env, capsys):
+    code, out = run(capsys, "env")
+    root = env / "projects"
+    assert json.loads((root / ".claude/settings.json").read_text())["enabledPlugins"]["3d-print@3d-print"] is True
+    assert checks(out)["plugin enabled here"]["ok"] is True
+
+
+def test_env_check_reports_plugin_not_enabled(env, capsys):
+    (env / "projects").mkdir()
+    code, out = run(capsys, "env", "--check")
+    assert checks(out)["plugin enabled here"]["ok"] is False
+
+
+def test_env_projects_refreshes_old_project(env, capsys):
+    old = env / "projects/group/old"
+    old.mkdir(parents=True)
+    (old / "PROJECT.md").write_text("# Old")
+    code, out = run(capsys, "env", "--projects")
+    assert out["outputs"]["projects"] == [str(old)]
+    assert (old / ".claude/settings.json").is_file()
+    assert BEGIN in (old / "CLAUDE.md").read_text()

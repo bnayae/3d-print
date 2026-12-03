@@ -1,4 +1,7 @@
-from print3d.projectdir import PRIVATE_DIR, SECTIONS, SPEC_SECTIONS, ensure_private_ignored, init_project
+import json
+
+from print3d.projectdir import (PRIVATE_DIR, SECTIONS, SPEC_SECTIONS, enable_plugin, ensure_private_ignored,
+                                find_projects, init_project)
 
 
 def test_init_creates_layout_and_keeps_existing(tmp_path):
@@ -65,3 +68,31 @@ def test_init_keeps_user_spec_and_refreshes_only_the_managed_block(tmp_path):
     assert (d / "SPEC.md").read_text() == "my spec"
     text = claude.read_text(encoding="utf-8")
     assert text.startswith("my notes\n") and "OLD" not in text and "SPEC.md" in text
+
+
+def test_enable_plugin_creates_settings(tmp_path):
+    assert enable_plugin(tmp_path) is True
+    data = json.loads((tmp_path / ".claude/settings.json").read_text())
+    assert data == {"enabledPlugins": {"3d-print@3d-print": True}}
+    assert enable_plugin(tmp_path) is False  # already there: no write
+
+
+def test_enable_plugin_keeps_other_keys(tmp_path):
+    p = tmp_path / ".claude/settings.json"
+    p.parent.mkdir()
+    p.write_text(json.dumps({"model": "x", "enabledPlugins": {"other@m": False}}))
+    enable_plugin(tmp_path)
+    assert json.loads(p.read_text()) == {"model": "x", "enabledPlugins": {"other@m": False, "3d-print@3d-print": True}}
+
+
+def test_init_enables_plugin(tmp_path):
+    init_project(tmp_path / "hat", "Hat")
+    data = json.loads((tmp_path / "hat/.claude/settings.json").read_text())
+    assert data["enabledPlugins"]["3d-print@3d-print"] is True
+
+
+def test_find_projects_includes_grouped_and_skips_private(tmp_path):
+    for d in ("a", "group/b", "_private/c", ".hidden/d"):
+        (tmp_path / d).mkdir(parents=True)
+        (tmp_path / d / "PROJECT.md").write_text("# x")
+    assert find_projects(tmp_path) == [tmp_path / "a", tmp_path / "group/b"]

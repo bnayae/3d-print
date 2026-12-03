@@ -51,6 +51,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--title", default="")
     p = sub.add_parser("env", help="check the print-project environment and write its managed files")
     p.add_argument("--check", action="store_true", help="report only; write nothing")
+    p.add_argument("--projects", action="store_true",
+                   help="also refresh every project folder (its CLAUDE.md block and plugin setting)")
     p = sub.add_parser("inspect", help="analyse an STL or 3MF")
     p.add_argument("file", type=Path)
     _add_project_args(sub.add_parser("project", help="build an Orca project 3MF"))
@@ -140,7 +142,7 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
     if a.command == "status":
         return status.read_status(load_printer_config()), None
     if a.command == "env":
-        return run_env(write=not a.check), None
+        return run_env(write=not a.check, projects=a.projects), None
     if a.command == "inspect":
         return inspect_file(a.file), "trimesh mesh analysis"
     if a.command == "project":

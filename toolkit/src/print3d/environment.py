@@ -12,7 +12,8 @@ from pathlib import Path
 from print3d.config import _read_env_file, home, projects_dir
 from print3d.errors import Print3dError
 from print3d.managed import BEGIN, END, has_current_block, upsert_block  # noqa: F401  (re-exported)
-from print3d.projectdir import PRIVATE_DIR, ensure_private_ignored
+from print3d.projectdir import (PRIVATE_DIR, PROJECT_CLAUDE_MD, enable_plugin, ensure_private_ignored, find_projects,
+                                plugin_enabled, settings_path)
 from print3d.slicing import orca
 
 PRINTER_KEYS = ("AD5X_HOST", "AD5X_SERIAL", "AD5X_CHECK_CODE")
@@ -81,7 +82,7 @@ def _templates_check(cfg_home: Path) -> Check:
     return Check("slicing templates", True, "materials: " + ", ".join(found))
 
 
-def run_env(write: bool) -> dict:
+def run_env(write: bool, projects: bool = False) -> dict:
     cfg_home, root = home(), projects_dir()
     written: list[str] = []
     if write:
@@ -95,6 +96,14 @@ def run_env(write: bool) -> dict:
         if not has_current_block(claude, PROJECTS_CLAUDE_MD):
             upsert_block(claude, PROJECTS_CLAUDE_MD)
             written.append(str(claude))
+        if enable_plugin(root):
+            written.append(str(settings_path(root)))
+    refreshed: list[str] = []
+    if write and projects:
+        for project in find_projects(root):
+            upsert_block(project / "CLAUDE.md", PROJECT_CLAUDE_MD)
+            enable_plugin(project)
+            refreshed.append(str(project))
 
     ignore_ok = (root / ".gitignore").is_file() and f"{PRIVATE_DIR}/" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
     profile = cfg_home / "user.md"
@@ -103,11 +112,16 @@ def run_env(write: bool) -> dict:
         Check("private areas ignored", ignore_ok, f"{root / '.gitignore'}", "" if ignore_ok else "Run 3dp env."),
         Check("projects CLAUDE.md", has_current_block(root / "CLAUDE.md", PROJECTS_CLAUDE_MD),
               str(root / "CLAUDE.md"), "" if has_current_block(root / "CLAUDE.md", PROJECTS_CLAUDE_MD) else "Run 3dp env to write or update it."),
+        Check("plugin enabled here", plugin_enabled(root), str(settings_path(root)),
+              "" if plugin_enabled(root) else "Run 3dp env: the plugin loads only where this is set."),
         _printer_check(cfg_home),
         _orca_check(),
         _templates_check(cfg_home),
         Check("user profile", profile.is_file(), str(profile),
               "" if profile.is_file() else "Ask the user's preferred language and household roles, then write it."),
     ]
-    return {"checks": [asdict(c) for c in checks], "written": written,
-            "ready": all(c.ok for c in checks)}
+    out = {"checks": [asdict(c) for c in checks], "written": written,
+           "ready": all(c.ok for c in checks)}
+    if projects:
+        out["projects"] = refreshed
+    return out
