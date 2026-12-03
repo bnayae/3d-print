@@ -37,6 +37,9 @@ let paneOpened = false
 let lastStatusAt = 0
 let busy = false
 let lastStage: string | null = null
+// The הדפסה app's URL, asked once per load (it changes only when the app is published).
+let appUrl: string | null = null
+let appAsked = false
 
 async function toolkit($: $T, args: string[]): Promise<Record<string, unknown> | null> {
   try {
@@ -80,6 +83,26 @@ async function loadPane($: $T): Promise<boolean> {
   return pane.project !== prev?.project || pane.stage !== prev?.stage || usersTurn
 }
 
+async function loadAppUrl($: $T): Promise<void> {
+  if (appAsked) return
+  appAsked = true
+  const url = (await toolkit($, ['app', 'where']))?.url
+  appUrl = typeof url === 'string' && url.startsWith('https://') ? url : null
+}
+
+/** Opens the installed הדפסה app, or its page in the browser when it isn't installed. */
+async function openApp($: $T): Promise<void> {
+  if (!appUrl) return
+  try {
+    const app = await $.process.run(['open', '-a', 'הדפסה'], { timeoutMs: 15_000 })
+    if (app.exitCode === 0) return
+    const r = await $.process.run(['open', appUrl], { timeoutMs: 15_000 })
+    if (r.exitCode !== 0) $.ui.toast('לא הצלחתי לפתוח את האפליקציה')
+  } catch {
+    $.ui.toast('לא הצלחתי לפתוח את האפליקציה')
+  }
+}
+
 /** Polls the printer; true when its state changed in a way the user should see (the toast moments). */
 async function loadStatus($: $T): Promise<boolean> {
   lastStatusAt = await $.clock.now()
@@ -105,6 +128,7 @@ async function autoCollapse($: $T): Promise<void> {
 
 async function openPane($: $T): Promise<void> {
   paneOpened = true
+  await loadAppUrl($)
   await $.ui.open({ id: PANE, title: TITLE })
 }
 
@@ -128,6 +152,7 @@ async function tick($: $T): Promise<void> {
 function actions($: $T): Actions {
   return {
     openSlicer: () => void openSlicer($),
+    openApp: () => void openApp($),
     open3d: () => void (async () => {
       const url = (await read($, snap)).pane?.viewer_url
       if (!url?.startsWith('https://')) return
@@ -217,6 +242,7 @@ async function model($: $T): Promise<ViewModel> {
     sent: !!s.pane && (await read($, sentFor)) === s.pane.updated_at,
     collapsed: await read($, collapsed),
     slicerChanged: s.slicerChanged,
+    appUrl,
     nowMs: now,
   }
 }
@@ -229,6 +255,7 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'print-pane' }, async $ => {
+    await loadAppUrl($)
     await loadPane($)
     await checkSlicer($)
     await openPane($)

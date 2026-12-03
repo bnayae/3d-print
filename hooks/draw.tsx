@@ -19,12 +19,15 @@ export type ViewModel = {
   sent: boolean
   collapsed: Collapsed
   slicerChanged: boolean
+  /** The הדפסה app's https URL, when it is published. */
+  appUrl: string | null
   nowMs: number
 }
 
 export type Actions = {
   openSlicer: () => void
   open3d: () => void
+  openApp: () => void
   useSlicer: () => void
   togglePlate: () => void
   chooseSlot: (tool: number, slot: number) => void
@@ -184,12 +187,23 @@ function ageLine(el: ElementTable, m: ViewModel) {
   return <Text key="age" dir={RTL} dimColor>עודכן לפני {m.statusAgeS} שניות</Text>
 }
 
+/** The title row: the title on the right, the ↗ button to the הדפסה app (phone, second screen) on the left. */
+function header(el: ElementTable, m: ViewModel, act: Actions, title: string, size?: 'heading') {
+  const { Box, Text, Button } = el
+  return (
+    <Box key="header" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
+      <Text dir={RTL} bold size={size}>{title}</Text>
+      {m.appUrl ? <Button key="open-app" label="↗ אפליקציה" onPress={act.openApp} /> : null}
+    </Box>
+  )
+}
+
 export function drawPane(el: ElementTable, m: ViewModel, act: Actions) {
   const { Box, Text } = el
   if (!m.pane) {
     return (
       <Box flexDirection="column" gap={1}>
-        <Text dir={RTL} bold>אין פרויקט פעיל.</Text>
+        {header(el, m, act, 'אין פרויקט פעיל.')}
         <Text dir={RTL} dimColor>התחל או המשך פרויקט הדפסה בצ׳אט, והחלונית תתעדכן.</Text>
         {statusBox(el, m)}
       </Box>
@@ -197,7 +211,7 @@ export function drawPane(el: ElementTable, m: ViewModel, act: Actions) {
   }
   return (
     <Box flexDirection="column" gap={1}>
-      <Text dir={RTL} bold size="heading">{m.pane.title}</Text>
+      {header(el, m, act, m.pane.title, 'heading')}
       {todoCard(el, m, act)}
       {slicerNotice(el, m, act)}
       {stages(el, m)}

@@ -40,6 +40,8 @@ type World = {
   views?: boolean
   build?: Record<string, unknown>
   mtimes?: Record<string, number>
+  app?: Record<string, unknown>
+  openAppFails?: boolean
 }
 
 /** Stands for the engine: files, the toolkit, the pane and the prompt. */
@@ -72,8 +74,11 @@ function world(on: On, w: World) {
   })
   on('process.run', (_, e) => {
     runs.push([...e.argv])
+    if (w.openAppFails && e.argv[0] === 'open' && e.argv[1] === '-a' && e.argv[2] === 'הדפסה')
+      return { value: { exitCode: 1, stdout: '', stderr: 'Unable to find application', isStdoutTruncated: false, isStderrTruncated: false } }
     const args = e.argv.slice(e.argv.indexOf('3dp') + 1).join(' ')
-    const outputs = args === 'pane where' ? { path: STATE } : args === 'status' ? (w.status ?? READY) : {}
+    const outputs = args === 'pane where' ? { path: STATE } : args === 'status' ? (w.status ?? READY)
+      : args === 'app where' ? (w.app ?? { url: null, slug: null, stale: true }) : {}
     return { value: { exitCode: 0, stdout: JSON.stringify({ ok: true, outputs }), stderr: '',
                       isStdoutTruncated: false, isStderrTruncated: false } }
   })
@@ -444,3 +449,41 @@ test('the folded slots header shows the grams of each used filament, with larger
 })
 
 
+
+// ---------- the הדפסה app ----------
+
+const APP = { url: 'https://claude.ai/artifact/app1', slug: 's1', stale: false }
+
+test('the app button opens the installed app', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready' }, app: APP })
+  const ui = await open($)
+  const button = await ui.find({ type: 'Button', key: 'open-app' })
+  expect(button?.text).toContain('אפליקציה')
+  await ui.press({ key: 'open-app' })
+  expect(w.runs).toContainEqual(['open', '-a', 'הדפסה'])
+  expect(w.runs).not.toContainEqual(['open', APP.url])
+  await ui.unmount()
+})
+
+test('the app button falls back to the browser when the app is not installed', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready' }, app: APP, openAppFails: true })
+  const ui = await open($)
+  await ui.press({ key: 'open-app' })
+  expect(w.runs).toContainEqual(['open', APP.url])
+  await ui.unmount()
+})
+
+test('the app button shows with no project too', async ($, on) => {
+  world(on, { app: APP })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Button', key: 'open-app' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('no app button without a published app, or with a non-https URL', async ($, on) => {
+  const w = world(on, { pane: { stage: 'ready' }, app: { url: 'http://evil.example', slug: 'x', stale: false } })
+  const ui = await open($)
+  expect(await ui.find({ type: 'Button', key: 'open-app' })).toBeUndefined()
+  expect(w.runs.some(r => r[0] === 'open')).toBe(false)
+  await ui.unmount()
+})
