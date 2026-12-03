@@ -28,7 +28,8 @@ Run `3dp env --check` and show the result as a short list in plain words (✅ / 
 
 ## Step 2: fix what's missing
 
-- **projects folder / private areas ignored / projects CLAUDE.md:** run `3dp env`. It creates the projects folder (`PROJECTS_DIR`, default `~/Documents/3d-print-projects`), its `.gitignore` (every `_private/` ignored) and the managed block in its `CLAUDE.md`. Say in one line what it wrote.
+- **projects folder / private areas ignored / projects CLAUDE.md / plugin enabled here:** run `3dp env --projects`. It creates the projects folder (`PROJECTS_DIR`, default `~/Documents/3d-print-projects`), its `.gitignore` (every `_private/` ignored), the managed block in its `CLAUDE.md`, and turns the plugin on there and in every project folder (`.claude/settings.json`). Say in one line what it wrote.
+- **The plugin only in the projects folder:** once the projects folder has the plugin enabled, turn it off everywhere else with `claude plugin disable 3d-print@3d-print --scope user` (say "already disabled" is fine). Tell the user in one line: from now on, open Claude in the projects folder (or a project inside it) to print; other folders won't see the plugin.
 - **printer config:** if `printer.env` is missing or incomplete, explain where each value is on the printer (Settings → Network for the IP and LAN Only mode with its check code; Settings → About for the serial). Write the file yourself only from values the user gives, at `~/.config/3d-print/printer.env` with mode 600, and never echo them back. Then a read-only `printer_status` confirms it works.
 - **OrcaSlicer:** if missing, tell the user it's a free app to install once from orcaslicer.com (they never need to open it). Recheck after.
 - **slicing templates:** never send the user to OrcaSlicer. Look for an existing export (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`) and run `3dp setup --from "<file>" --material PLA`. Only if none exists, explain in one sentence what's missing and ask how to proceed.
@@ -40,4 +41,4 @@ Run `3dp env --check` again. When `ready` is true, say so in one line and sugges
 
 ## Upgrading
 
-After the plugin is updated, run this skill again: `3dp env` replaces the managed block in the projects folder's `CLAUDE.md` with the new version. For existing projects, `3dp init "<project>"` adds any new files (for example `SPEC.md`) and refreshes the project's own `CLAUDE.md` block, never overwriting the user's files.
+After the plugin is updated, run this skill again: `3dp env --projects` replaces the managed block in the projects folder's `CLAUDE.md` with the new version and refreshes every project's own `CLAUDE.md` block and plugin setting, never overwriting the user's files. For an existing project that lacks newer files (for example `SPEC.md`), `3dp init "<project>"` adds them.

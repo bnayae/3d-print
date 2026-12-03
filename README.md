@@ -14,8 +14,8 @@ You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claud
    /plugin marketplace add /path/to/3d-print
    /plugin install 3d-print@3d-print
    ```
-3. **Set up:** say `set up 3D printing`. Claude checks everything, prepares your projects folder and asks only for what it can't find (the printer's address and codes, your language). Details in [Getting started](docs/getting-started.md).
-4. **Say it:** `start a print project`.
+3. **Set up:** say `set up 3D printing`. Claude checks everything, prepares your projects folder and asks only for what it can't find (the printer's address and codes, your language). From then on the plugin works only in the projects folder (`~/Documents/3d-print-projects`); other folders don't see it. Details in [Getting started](docs/getting-started.md).
+4. **Open Claude in the projects folder and say:** `start a print project`.
 
 ## What you can say
 

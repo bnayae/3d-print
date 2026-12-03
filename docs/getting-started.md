@@ -31,7 +31,7 @@ Do this once, about 10 minutes. Install the plugin first (see the [README](../RE
 
 ## 3. Check it works
 
-Say **"set up 3D printing"**. Claude checks the printer config, OrcaSlicer, the template and your profile, writes the projects folder's `CLAUDE.md`, and tells you what's missing. Run it again after every plugin update.
+Say **"set up 3D printing"**. Claude checks the printer config, OrcaSlicer, the template and your profile, writes the projects folder's `CLAUDE.md`, and tells you what's missing. It also turns the plugin on only in the projects folder and its projects: open Claude there from now on. Run it again after every plugin update.
 
 Or check by hand:
 
@@ -40,4 +40,4 @@ Or check by hand:
 
 Something failed? See [Troubleshooting](troubleshooting.md). Otherwise say **"start a print project"**, or read [Printing](printing.md).
 
-*For developers:* to try the plugin without installing it, run `claude --plugin-dir "/path/to/3d-print"`.
+*For developers:* the plugin is off in its own repo. To try the working copy, run `claude --plugin-dir "/path/to/3d-print"`.
