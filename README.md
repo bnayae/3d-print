@@ -6,16 +6,20 @@ A Claude Code plugin that takes you from a print idea to a finished print on the
 
 ## Quick start
 
-You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claude.com/claude-code) (it works in Claude Desktop and in the VS Code extension).
+You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claude.com/claude-code) in VS Code or a terminal. The plugin is installed per folder, never for your whole account; Claude Desktop doesn't load per-folder plugins reliably yet.
 
 1. **Install** [uv](https://docs.astral.sh/uv/) (`brew install uv`) and [OrcaSlicer 2.5.1](https://github.com/OrcaSlicer/OrcaSlicer/releases).
-2. **Install the plugin** (once). Clone this repo, then in Claude Code type:
+2. **Install the plugin into your projects folder.** Clone this repo, then in a terminal:
+
+   ```bash
+   claude plugin marketplace add /path/to/3d-print
+   mkdir -p ~/Documents/3d-print-projects && cd ~/Documents/3d-print-projects
+   claude plugin install 3d-print@3d-print --scope project
    ```
-   /plugin marketplace add /path/to/3d-print
-   /plugin install 3d-print@3d-print
-   ```
-3. **Set up:** say `set up 3D printing`. Claude checks everything, prepares your projects folder and asks only for what it can't find (the printer's address and codes, your language). From then on the plugin works only in the projects folder (`~/Documents/3d-print-projects`); other folders don't see it. Details in [Getting started](docs/getting-started.md).
-4. **Open Claude in the projects folder and say:** `start a print project`.
+
+   Optional, for folders elsewhere: `cp -R /path/to/3d-print/user-skills/install-3d-print ~/.claude/skills/` gives every Claude session the `install-3d-print` skill; in any folder, say `install the 3d print plugin here`.
+3. **Set up:** open Claude in `~/Documents/3d-print-projects` and say `set up 3D printing`. Claude checks everything and asks only for what it can't find (the printer's address and codes, your language). Every project it creates gets the plugin too. Details in [Getting started](docs/getting-started.md).
+4. **In the projects folder, say:** `start a print project`.
 
 ## What you can say
 

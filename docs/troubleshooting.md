@@ -5,7 +5,7 @@
 | "No route to host" | macOS is blocking the local network, or the printer is off / on another Wi-Fi | System Settings → Privacy & Security → Local Network → turn on **Claude** and restart it. Check the printer is on and on the same Wi-Fi. If its IP changed, update `AD5X_HOST` in `printer.env`. |
 | "Control refused" / "Control failed" | The printer talks to one app at a time | Close FlashPrint, OrcaSlicer's Device tab and the phone app. Wait 30 s and retry. Still failing: power the printer off for 10 s, on again. |
 | Credentials / API error | LAN Only is off, or serial or check code is wrong | Turn on LAN Only (Settings → Network) and re-check both values in `printer.env`. |
-| `ad5x` not connected in `/mcp` | Plugin not loaded, or `uv` missing | Reinstall with `/plugin install 3d-print@3d-print` and check `uv --version`. |
+| `ad5x` not connected in `/mcp` | Plugin not loaded, or `uv` missing | The plugin is per folder: in that folder say `install the 3d print plugin here` (or run `claude plugin install 3d-print@3d-print --scope project` there), open a new session, and check `uv --version`. |
 | `3dp` says "no template" | You haven't made the first template yet | See [Getting started](getting-started.md#2-make-your-first-template). |
 | "Material run out", but the slot shows filament | The sensor only sees the slot inlet; the filament may be tangled or broken further in | Check the spool by hand. Claude then feed-tests the slot and resumes. |
 | E0103 "channel N feeding timeout" | Filament did not reach the nozzle, often a leftover piece stuck in the 4-in-1 tube | Claude unloads the slot. You cut the tip clean, check that tube for a stuck piece, and re-insert. Claude loads again and resumes. |

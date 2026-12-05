@@ -78,7 +78,8 @@ def plugin_enabled(dir: Path) -> bool:
 def enable_plugin(dir: Path) -> bool:
     """Turn the plugin on for Claude sessions in `dir` (its .claude/settings.json); other keys are kept.
 
-    The plugin is installed for the user but disabled there, so it loads only where this is set.
+    The plugin is installed per folder, never for the user: this setting is what turns it on here
+    (Claude resolves it from the known marketplace), and Claude never reads a parent folder's.
     An explicit false (the user turned it off here) is kept. Returns True when the file changed.
     """
     path = settings_path(dir)
