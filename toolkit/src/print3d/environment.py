@@ -14,6 +14,7 @@ from print3d.errors import Print3dError
 from print3d.managed import BEGIN, END, has_current_block, upsert_block  # noqa: F401  (re-exported)
 from print3d.projectdir import (PRIVATE_DIR, PROJECT_CLAUDE_MD, enable_plugin, ensure_private_ignored, find_projects,
                                 plugin_enabled, settings_path)
+from print3d import solidcraft
 from print3d.slicing import orca
 
 PRINTER_KEYS = ("AD5X_HOST", "AD5X_SERIAL", "AD5X_CHECK_CODE")
@@ -58,6 +59,13 @@ def _orca_check() -> Check:
         return Check("OrcaSlicer", True, str(path))
     except Print3dError as e:
         return Check("OrcaSlicer", False, str(e), e.hint or orca.INSTALL_HINT)
+
+
+def _solidcraft_check() -> Check:
+    try:
+        return Check("SolidCraft", True, str(solidcraft.find_cli()))
+    except Print3dError as e:
+        return Check("SolidCraft", False, str(e), e.hint or solidcraft.INSTALL_HINT)
 
 
 def _printer_check(cfg_home: Path) -> Check:
@@ -122,6 +130,7 @@ def run_env(write: bool, projects: bool = False) -> dict:
               "" if plugin_enabled(root) else "Run 3dp env: the plugin loads only where this is set."),
         _printer_check(cfg_home),
         _orca_check(),
+        _solidcraft_check(),
         _templates_check(cfg_home),
         Check("user profile", profile.is_file(), str(profile),
               "" if profile.is_file() else "Ask the user's preferred language and household roles, then write it."),

@@ -1,6 +1,6 @@
 {
   "name": "3d-print",
-  "version": "0.2.31",
+  "version": "0.2.32",
   "description": "Guided 3D printing for the FlashForge AD5X: find, design, slice and print from Claude Code",
   "author": {
     "name": "Bnaya Eshet"
@@ -16,6 +16,17 @@
         "${CLAUDE_PLUGIN_ROOT}/toolkit",
         "python",
         "${CLAUDE_PLUGIN_ROOT}/servers/ad5x/server.py"
+      ]
+    },
+    "solidcraft": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}/toolkit",
+        "python",
+        "-m",
+        "print3d.solidcraft"
       ]
     }
   }

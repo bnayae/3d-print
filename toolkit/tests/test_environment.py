@@ -13,6 +13,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("PRINT3D_HOME", str(home))
     monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "projects"))
     monkeypatch.setenv("ORCA_SLICER", str(tmp_path / "missing-orca"))
+    monkeypatch.setenv("SOLIDCRAFT_CLI", str(tmp_path / "missing-solidcraft"))
     return tmp_path
 
 
@@ -111,3 +112,14 @@ def test_env_projects_skips_a_broken_settings_file(env, capsys):
     assert out["outputs"]["projects"] == [str(root / "b")]
     assert out["outputs"]["skipped"][0]["path"] == str(root / "a")
     assert (root / "a/.claude/settings.json").read_text() == "{ // not json"
+
+
+def test_env_reports_solidcraft(env, capsys, tmp_path, monkeypatch):
+    _, out = run(capsys, "env", "--check")
+    c = checks(out)["SolidCraft"]
+    assert not c["ok"] and "solidcraft.io" in c["fix"]
+    cli = tmp_path / "solidcraft-cli"
+    cli.write_text("")
+    monkeypatch.setenv("SOLIDCRAFT_CLI", str(cli))
+    _, out = run(capsys, "env", "--check")
+    assert checks(out)["SolidCraft"]["ok"] and checks(out)["SolidCraft"]["detail"] == str(cli)
