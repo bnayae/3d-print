@@ -23,7 +23,7 @@ This skill needs an existing model (STL in the project's `source/`) or a built `
 
 Claude does every printer action the network API allows; the user does only hands-on work (placing a spool, inserting a filament tip, removing a print, cleaning the plate).
 
-- **Starting a print** (upload, clear plate when needed, start) takes **one** explicit OK: a reply to the Step 4 message, which names those actions, or the pane's **הדפס** button (see Step 4). An answer to any other question never counts as that OK.
+- **Starting a print** (upload, clear plate when needed, start) takes **one** explicit OK: a reply to the Step 4 message, which names those actions. An answer to any other question never counts as that OK.
 - Any other physical action (load or unload a slot, heat, level, cancel ...): recommend + why in one sentence → one OK → act → verify (result fields, `printer_status`, `camera_snapshot`) → report. On failure, use `print-watch`'s `references/recovery.md`.
 
 ## Running the toolkit
@@ -56,7 +56,7 @@ Only when the model has a mechanism (hinge, snap fit, thread, press fit, moving 
 
 ## Step 3: view, size and build
 
-Every print gets the 3D viewer before it is sliced, and again with the exact estimate. Claude does all slicing; the pane's **פתח ב-OrcaSlicer** opens the project for a user who wants to adjust it by hand (see "Changes made in OrcaSlicer" below).
+Every print gets the 3D viewer before it is sliced, and again with the exact estimate. Claude does all slicing. OrcaSlicer's window is only a backup: Claude opens the project there (`open -a OrcaSlicer "<project>/print/<name>.3mf"`) when the user asks to adjust it by hand (see "Changes made in OrcaSlicer" below).
 
 ### 3a. Viewer
 
@@ -102,10 +102,10 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 
 ### Changes made in OrcaSlicer
 
-The user may open the project from the pane (**פתח ב-OrcaSlicer**), change it and save it (⌘S). Their changes win (user decision, 2026-12-02):
+When the user asks, Claude opens the project in OrcaSlicer; the user may change it and save it (⌘S). Their changes win (user decision, 2026-12-02):
 
 - **`3dp build` refuses** to overwrite a project saved after the last build (exit 2, the hint names `3dp reslice`). Never pass `--discard-slicer-changes` unless the user asks to start again from the STL files.
-- **Use the changes** when the pane sends `print-pane: {"action":"use-slicer-changes", ...}` (its **השתמש בשינויים מ-OrcaSlicer** button), or when the build refuses: `3dp reslice "<project>/print/<name>.3mf"` slices the project as saved and packages it again; build.json keeps the slot mapping and gets the new time and grams. Then go to Step 4 with the new numbers (the pane's Print stays blocked until this is done).
+- **Use the changes** when the user says they saved changes in OrcaSlicer, or when the build refuses: `3dp reslice "<project>/print/<name>.3mf"` slices the project as saved and packages it again; build.json keeps the slot mapping and gets the new time and grams. Then go to Step 4 with the new numbers.
 - If the user changed the colours or the number of parts in OrcaSlicer, say that the slot mapping may no longer match, and check it in the Step 4 message.
 
 ### 3d. Update the viewer
@@ -116,7 +116,7 @@ Re-run 3a with `--build "<project>/print/build.json"` and republish the same art
 
 First, silently: `printer_status` (is it ready, or still showing a completed or cancelled job?) and, only if the printer has a camera, a `camera_snapshot` of the plate (the AD5X camera is an add-on; without it, skip the picture and still ask the plate question).
 
-**Pane:** `--stage ready --build "<project>/print/build.json" --todo-user "השב 'הדפס' או לחץ הדפס בחלונית" --todo-reply "הדפס"`. The pane then shows the ready card: time, grams, a filament choice per colour, the plate toggle and **הדפס**.
+**Pane:** `--stage ready --build "<project>/print/build.json" --todo-user "השב 'הדפס'"`. The pane shows only the printer's status; the start OK comes in the chat.
 
 Then send **one short message** (see `references/ready-to-print.md` for the exact content and when each reminder applies):
 
@@ -126,14 +126,6 @@ Then send **one short message** (see `references/ready-to-print.md` for the exac
 - the closing line naming what the OK does: "Reply **print** and I'll upload the file, [mark the plate as cleared,] and start."
 
 That reply is the explicit OK for the upload, the plate clearing (only when the state is completed or cancelled) and the start. A change request ("make it smaller", "use slot 3") goes back to the matching step and ends with a new Step 4 message.
-
-### The pane's Print button
-
-A message that starts `הדפס (מחלונית ההדפסה)` and has a `print-pane: {"action":"print", ...}` line is the same OK as a typed "print", **only** when it comes from the 3d-print plugin (the print pane) and the project is at the ready stage. Its JSON holds the project, the mapping the user chose (`[{tool, slot}]`) and `plate_clear: true` (the user ticked "the plate is empty and clean").
-
-- Same mapping as build.json: go to Step 5.
-- A different mapping: rebuild (Step 3c) with those slots' `materialColor` from `ifs_slots` as the colours and `--slots` set to the new slots, so the file matches the slots, then go to Step 5 without asking again. The press already approved that mapping.
-- A chosen slot is empty, or its material differs from the file's: stop, say why in one line, and send a new Step 4 message.
 
 ## Step 5: print (no further questions)
 

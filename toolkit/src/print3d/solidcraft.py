@@ -50,7 +50,7 @@ def mcp_argv(cli: Path, projects: Path) -> list[str]:
     return [str(cli), "mcp", "--allow-path", str(projects)]
 
 
-# The pane's colour names (hooks/logic.ts COLOUR_NAMES): keep the two tables in step.
+# Hebrew names for common filament colours; the nearest one names a slot's material.
 COLOUR_NAMES: tuple[tuple[str, tuple[int, int, int]], ...] = (
     ("לבן", (255, 255, 255)), ("שחור", (0, 0, 0)), ("אפור", (128, 128, 128)), ("כסוף", (192, 192, 192)),
     ("אדום", (200, 30, 40)), ("כתום", (240, 130, 20)), ("צהוב", (245, 215, 30)), ("ירוק", (20, 140, 70)),
@@ -71,7 +71,7 @@ def _rgb(colour: str) -> tuple[int, int, int] | None:
 
 
 def colour_name(colour: str) -> str:
-    """The nearest named colour in Hebrew, or the text itself when it is no colour (as the pane names it)."""
+    """The nearest named colour in Hebrew, or the text itself when it is no colour."""
     c = _rgb(colour)
     if c is None:
         return colour

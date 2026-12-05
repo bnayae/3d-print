@@ -12,18 +12,16 @@ From an idea to a print. Claude does the clicking; you do the hands-on parts and
 
 ## The print pane
 
-A pane titled **הדפסה** opens when a project starts, and pops up again when it's your turn or when the printer starts, pauses, finishes or hits an error. It never takes the keyboard from the chat. It shows:
+A pane titled **הדפסה** opens when a project starts, and pops up again when the printer finishes or hits an error. It never takes the keyboard from the chat. It shows only:
 
-- **What you need to do now.** If it's a reply, there's a button for it.
-- **The stages:** idea, model, size, slicing, ready to print, printing, feedback.
-- **The model:** two buttons. **⤢ תלת-ממד** opens the full 3D viewer in your browser, and **↗ OrcaSlicer** opens the sliced project in OrcaSlicer if you want to adjust it yourself. Save there (⌘S) and the pane offers **השתמש בשינויים מ-OrcaSlicer**: Claude slices your saved project, and Print waits until it has.
-- **The four filament slots, as spools.** The ones this print uses are lit, with the grams each needs; the rest are dimmed.
-- **Folding:** the model and the slots fold away when a print starts, so progress is on top. Press their headers to open them, and they open again by themselves when the print ends. A folded header still shows the essentials: the print's colours as dots, and the model's size.
-- **During a print:** progress, layer, time left and when it ends.
+- **The printer's state:** idle, heating, printing, paused, done or error.
+- **During a print:** a progress bar with %, layer N of M, time left and when it ends.
+- **An error,** in red, with **תקן את זה**: Claude runs the recovery in the chat.
+- **↗ SolidCraft:** Claude opens the project's design in SolidCraft, live, with the printer's loaded filaments to choose from.
 
-When a print is ready, choose the filament for each colour, tick **the plate is empty and clean**, and press **הדפס**. The pane sends your choice to Claude, which uploads, checks and starts the print and reports in the chat. The pane never sends commands to the printer itself. If it's closed, type `/print-pane`.
+Starting a print happens in the chat: one "ready to print" message, and your reply **print**. The pane never sends commands to the printer itself. If it's closed, type `/print-pane`.
 
-**On your phone or a second screen:** the pane's **↗ אפליקציה** button opens the **הדפסה** app: the same state in its own window. Install it once from Claude desktop (setup gives you the link); while it runs on the Mac (it stays in the menu bar when you close its window), the same link in the Claude phone app or any browser shows the print live, with how old the reading is. It only shows: printing, choosing filament and replies stay in the chat with Claude.
+**On your phone or a second screen:** the pane's **↗ אפליקציה** button opens the **הדפסה** app: the same state in its own window. Install it once from Claude desktop (setup gives you the link); while it runs on the Mac (it stays in the menu bar when you close its window), the same link in the Claude phone app or any browser shows the print live, with how old the reading is. It only shows: printing and replies stay in the chat with Claude.
 
 In VS Code, make the Claude panel at least 800 pixels wide: the pane then sits beside the chat at full height, and you can drag its edge. In a narrower panel it sits above the prompt, 12 lines tall.
 
@@ -35,7 +33,7 @@ While a print runs, a short status line above the prompt shows progress, and a n
 | --- | --- | --- |
 | Read only | status, camera, slots | Just does it, no question |
 | Routine | load filament, set a slot's colour, light | One line, one OK, can be batched |
-| Start a print | upload, clear plate, start | One "ready to print" message, one OK for all three: reply "print" or press **הדפס** in the pane |
+| Start a print | upload, clear plate, start | One "ready to print" message, one OK for all three: reply "print" |
 | Big | pause, cancel, heat, level | A summary first, then your explicit OK |
 
 ## What is yours to do

@@ -70,7 +70,7 @@ def test_main_execs_the_server(monkeypatch, tmp_path):
     assert calls == [(str(cli), [str(cli), "mcp", "--allow-path", str(tmp_path / "p")])]
 
 
-def test_colour_name_matches_the_pane():
+def test_colour_name():
     assert solidcraft.colour_name("#067749") == "ירוק"
     assert solidcraft.colour_name("#FFFFFF") == "לבן"
     assert solidcraft.colour_name("not-a-colour") == "not-a-colour"

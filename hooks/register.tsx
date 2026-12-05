@@ -9,11 +9,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Build, PaneFile, PrinterStatus, Snapshot } from '../types'
+import type { PaneFile, PrinterStatus, Snapshot } from '../types'
 import { drawPane, drawWidget } from './draw'
 import type { Actions, ViewModel } from './draw'
 import { drawReply, hasHebrew } from './rtl'
-import { bandText, fixMessage, isRunning, printBlocker, printMessage, stageOf, toastFor, useSlicerMessage } from './logic'
+import { bandText, fixMessage, isRunning, solidcraftMessage, toastFor } from './logic'
 
 type $T = EngineInterface
 
@@ -23,12 +23,8 @@ const PANE_POLL_MS = 3000
 const STATUS_ACTIVE_MS = 10_000
 const STATUS_IDLE_MS = 60_000
 
-const EMPTY: Snapshot = { pane: null, status: null, statusAt: 0, build: null, slicerChanged: false }
+const EMPTY: Snapshot = { pane: null, status: null, statusAt: 0 }
 const snap = atom({ plugin: '3d-print', key: 'snap' } as const, EMPTY)
-const plateClear = atom({ plugin: '3d-print', key: 'plateClear' } as const, false)
-const mapping = atom({ plugin: '3d-print', key: 'mapping' } as const, [] as number[])
-const sentFor = atom({ plugin: '3d-print', key: 'sentFor' } as const, null as string | null)
-const collapsed = atom({ plugin: '3d-print', key: 'collapsed' } as const, { model: false, slots: false })
 
 // Per load: the state file's path and timer bookkeeping.
 let statePath: string | null = null
@@ -37,7 +33,6 @@ const WHERE_RETRY_MS = 60_000
 let paneOpened = false
 let lastStatusAt = 0
 let busy = false
-let lastStage: string | null = null
 // The הדפסה app's URL, asked once per load (it changes only when the app is published).
 let appUrl: string | null = null
 let appAsked = false
@@ -62,7 +57,7 @@ async function readJson<T>($: $T, path: string | null | undefined): Promise<T | 
   }
 }
 
-/** Re-reads pane.json; true when it is worth showing the pane: a new project or stage, or the user's turn. */
+/** Re-reads pane.json; true when it is worth showing the pane: a new project or stage. */
 async function loadPane($: $T): Promise<boolean> {
   if (!statePath) {
     // A missing uv or a broken toolkit must not start a process every few seconds.
@@ -75,13 +70,9 @@ async function loadPane($: $T): Promise<boolean> {
   const pane = await readJson<PaneFile>($, statePath)
   const prev = (await read($, snap)).pane
   if (pane?.updated_at === prev?.updated_at && pane?.project === prev?.project) return false
-  const build = await readJson<Build>($, pane?.build)
-  await update($, snap, s => ({ ...s, pane, build }))
-  if (build?.mapping?.length) await update($, mapping, () => build.mapping!.map(m => m.slot))
+  await update($, snap, s => ({ ...s, pane }))
   if (!pane) return false
-  const usersTurn = pane.todo?.who === 'user'
-    && (prev?.todo?.who !== 'user' || prev?.todo?.text !== pane.todo.text)
-  return pane.project !== prev?.project || pane.stage !== prev?.stage || usersTurn
+  return pane.project !== prev?.project || pane.stage !== prev?.stage
 }
 
 async function loadAppUrl($: $T): Promise<void> {
@@ -117,16 +108,6 @@ async function loadStatus($: $T): Promise<boolean> {
   return !!message
 }
 
-/** Folds the model and the slots when a print starts and unfolds them when it ends; the user can toggle in between. */
-async function autoCollapse($: $T): Promise<void> {
-  const s = await read($, snap)
-  const stage = stageOf(s.pane, s.status)
-  if (stage === lastStage) return
-  if (stage === 'printing') await update($, collapsed, () => ({ model: true, slots: true }))
-  else if (lastStage === 'printing') await update($, collapsed, () => ({ model: false, slots: false }))
-  lastStage = stage
-}
-
 async function openPane($: $T): Promise<void> {
   paneOpened = true
   await loadAppUrl($)
@@ -138,13 +119,11 @@ async function tick($: $T): Promise<void> {
   busy = true
   try {
     if (await loadPane($)) await openPane($)
-    await checkSlicer($)
     const s = await read($, snap)
     const period = isRunning(s.status) ? STATUS_ACTIVE_MS : STATUS_IDLE_MS
     // Poll while a project is active too, so a finished print or an error pops the pane up.
     const watching = paneOpened || !!s.pane || isRunning(s.status)
     if (watching && (await $.clock.now()) - lastStatusAt >= period && (await loadStatus($))) await openPane($)
-    await autoCollapse($)
   } finally {
     busy = false
   }
@@ -152,82 +131,13 @@ async function tick($: $T): Promise<void> {
 
 function actions($: $T): Actions {
   return {
-    openSlicer: () => void openSlicer($),
     openApp: () => void openApp($),
-    open3d: () => void (async () => {
-      const url = (await read($, snap)).pane?.viewer_url
-      if (!url?.startsWith('https://')) return
-      try {
-        const r = await $.process.run(['open', url], { timeoutMs: 15_000 })
-        if (r.exitCode !== 0) $.ui.toast('לא הצלחתי לפתוח את הצופה')
-      } catch {
-        $.ui.toast('לא הצלחתי לפתוח את הצופה')
-      }
-    })(),
-    useSlicer: () => void (async () => {
+    openSolidcraft: () => void (async () => {
       const s = await read($, snap)
-      if (s.pane) await $.prompt.submit({ text: useSlicerMessage(s.pane.project) })
+      if (s.pane) await $.prompt.submit({ text: solidcraftMessage(s.pane.project) })
     })(),
-    togglePlate: () => void update($, plateClear, on => !on),
-    chooseSlot: (tool, slot) => void update($, mapping, m => m.map((v, i) => (i === tool ? slot : v))),
-    print: () => void sendPrint($),
     fix: error => void $.prompt.submit({ text: fixMessage(error) }),
-    reply: text => void $.prompt.submit({ text }),
-    toggleSection: section => void update($, collapsed, c => ({ ...c, [section]: !c[section] })),
   }
-}
-
-function projectPath(s: Snapshot): string | null {
-  const project = s.build?.project
-  if (!project || !s.pane) return null
-  return project.startsWith('/') ? project : `${s.pane.project}/${project}`
-}
-
-async function mtime($: $T, path: string): Promise<number | null> {
-  try {
-    return (await $.fs.stat(path)).mtimeMs
-  } catch {
-    return null
-  }
-}
-
-/** Notices a project saved in OrcaSlicer after the build (the same rule as the toolkit's build guard). */
-async function checkSlicer($: $T): Promise<void> {
-  const s = await read($, snap)
-  const path = projectPath(s)
-  let changed = false
-  if (path && s.pane?.build) {
-    const [project, build] = await Promise.all([mtime($, path), mtime($, s.pane.build)])
-    changed = project !== null && build !== null && project > build + 1000
-  }
-  if (changed !== s.slicerChanged) await update($, snap, x => ({ ...x, slicerChanged: changed }))
-}
-
-/** Opens the build's OrcaSlicer project on this computer, for the user to adjust by hand. */
-async function openSlicer($: $T): Promise<void> {
-  const path = projectPath(await read($, snap))
-  if (!path) return
-  try {
-    const r = await $.process.run(['open', '-a', 'OrcaSlicer', path], { timeoutMs: 15_000 })
-    if (r.exitCode !== 0) $.ui.toast('לא הצלחתי לפתוח את OrcaSlicer')
-  } catch {
-    $.ui.toast('לא הצלחתי לפתוח את OrcaSlicer')
-  }
-}
-
-async function sendPrint($: $T): Promise<void> {
-  const s = await read($, snap)
-  const pane = s.pane
-  if (!pane || !s.build?.colours?.length) return
-  if ((await read($, sentFor)) === pane.updated_at) return
-  const chosen = await read($, mapping)
-  const blocker = printBlocker(await read($, plateClear), chosen, s.status?.slots ?? [], s.slicerChanged)
-  if (blocker) {
-    $.ui.toast(blocker)
-    return
-  }
-  await update($, sentFor, () => pane.updated_at)
-  await $.prompt.submit({ text: printMessage(pane.project, s.build.colours, chosen) })
 }
 
 async function model($: $T): Promise<ViewModel> {
@@ -237,12 +147,6 @@ async function model($: $T): Promise<ViewModel> {
     pane: s.pane,
     status: s.status,
     statusAgeS: s.statusAt ? Math.max(0, Math.round((now - s.statusAt) / 1000)) : null,
-    build: s.build,
-    plateClear: await read($, plateClear),
-    mapping: await read($, mapping),
-    sent: !!s.pane && (await read($, sentFor)) === s.pane.updated_at,
-    collapsed: await read($, collapsed),
-    slicerChanged: s.slicerChanged,
     appUrl,
     nowMs: now,
   }
@@ -250,7 +154,7 @@ async function model($: $T): Promise<ViewModel> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'print-pane', description: 'Open the print pane (הדפסה): status, filament and Print' })
+    await $.command.register({ name: 'print-pane', description: 'Open the print pane (הדפסה): print status and SolidCraft' })
     $.clock.every(PANE_POLL_MS, () => void tick($))
     return next(e)
   })
@@ -258,17 +162,15 @@ export const register: Register = on => {
   on('command.run', { command: 'print-pane' }, async $ => {
     await loadAppUrl($)
     await loadPane($)
-    await checkSlicer($)
     await openPane($)
     await loadStatus($)
-    await autoCollapse($)
     return { text: 'חלונית ההדפסה פתוחה.' }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const el = $.ui.resolve(e)
     const m = await model($)
-    return e.props.placement === 'widget' ? drawWidget(el, m, actions($)) : drawPane(el, m, actions($))
+    return e.props.placement === 'widget' ? drawWidget(el, m) : drawPane(el, m, actions($))
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

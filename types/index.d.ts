@@ -50,26 +50,16 @@ export type Build = {
   package?: string
 }
 
-/** Which pane sections are folded: collapsed by itself when a print starts, opened again when it ends. */
-export type Collapsed = { model: boolean; slots: boolean }
-
 export type Snapshot = {
   pane: PaneFile | null
   status: PrinterStatus | null
   statusAt: number
-  build: Build | null
-  /** The build's OrcaSlicer project was saved after the build: the print file doesn't have those changes yet. */
-  slicerChanged: boolean
 }
 
 declare module 'claude-code' {
   interface PluginState {
     '3d-print': {
       snap: Snapshot
-      plateClear: boolean
-      mapping: number[]
-      sentFor: string | null
-      collapsed: Collapsed
     }
   }
 }
