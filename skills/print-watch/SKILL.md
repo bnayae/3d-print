@@ -41,7 +41,7 @@ After a print **finishes or is cancelled**, the printer will not start another j
 2. Take a `camera_snapshot`, show it, and ask the user to confirm the plate is physically empty.
 3. Call `clear_plate` (high-impact) and verify with `printer_status` that the state is ready.
 
-When the print **finishes**, set the pane so the user sees what to do: `3dp pane set --project "<project>" --stage feedback --todo-user "הורד את ההדפסה מהמשטח" --todo-reply "הורדתי את ההדפסה מהמשטח"` (run through `uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit"`). The reply button sends that text, which starts the plate steps above.
+When the print **finishes**, record the stage: `3dp pane set --project "<project>" --stage feedback --todo-user "הורד את ההדפסה מהמשטח"` (run through `uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit"`), and ask in the chat to take the print off the plate. The user's reply ("הורדתי") starts the plate steps above.
 
 Then check the result against **Acceptance** in `SPEC.md` with the user, and record the outcome: a short entry in the project's `log.md` (what went well, what failed, per part), the **Status** in `PROJECT.md`, and any decision for next time (for example "print the tip slower") in `SPEC.md` **Decisions**.
 

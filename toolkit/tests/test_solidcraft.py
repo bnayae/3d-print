@@ -64,6 +64,8 @@ def test_main_execs_the_server(monkeypatch, tmp_path):
     cli.write_text("")
     monkeypatch.setenv("SOLIDCRAFT_CLI", str(cli))
     monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "p"))
+    (tmp_path / "p" / "hat").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path / "p" / "hat")  # a project: inside the projects folder, nothing extra
     calls = []
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
     solidcraft.main()
@@ -105,3 +107,36 @@ def test_a_swapped_spool_edits_the_slots_material_in_place():
 def test_slot_10_is_not_mistaken_for_slot_1():
     plan = solidcraft.plan_materials(SLOTS[:1], existing=["חריץ 10 · PLA · אדום"])
     assert plan[0]["op"] == "create"
+
+
+def test_mcp_argv_also_allows_a_work_folder_outside_the_projects(tmp_path):
+    projects, work = tmp_path / "projects", tmp_path / "elsewhere" / "גינה"
+    assert solidcraft.mcp_argv(Path("/A/cli"), projects, work, home=tmp_path / "home") == \
+        ["/A/cli", "mcp", "--allow-path", str(projects), "--allow-path", str(work)]
+
+
+def test_mcp_argv_skips_a_work_folder_inside_the_projects(tmp_path):
+    projects = tmp_path / "projects"
+    assert solidcraft.mcp_argv(Path("/A/cli"), projects, projects / "hat", home=tmp_path / "home") == \
+        ["/A/cli", "mcp", "--allow-path", str(projects)]
+
+
+def test_mcp_argv_never_allows_the_home_folder_or_root(tmp_path):
+    projects, home = tmp_path / "projects", tmp_path / "home"
+    for work in (home, Path("/")):
+        assert solidcraft.mcp_argv(Path("/A/cli"), projects, work, home=home) == \
+            ["/A/cli", "mcp", "--allow-path", str(projects)]
+
+
+def test_main_allows_the_folder_it_starts_in(monkeypatch, tmp_path):
+    cli = tmp_path / "solidcraft-cli"
+    cli.write_text("")
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.setenv("SOLIDCRAFT_CLI", str(cli))
+    monkeypatch.setenv("PROJECTS_DIR", str(tmp_path / "p"))
+    monkeypatch.chdir(work)
+    calls = []
+    monkeypatch.setattr(os, "execv", lambda path, argv: calls.append(argv))
+    solidcraft.main()
+    assert calls[0][-2:] == ["--allow-path", str(work)]

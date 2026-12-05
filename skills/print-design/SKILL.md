@@ -65,7 +65,9 @@ A `screenshot {"source":"model","view":"iso","width":480,"height":320}` in the c
 ## Step 6: save and export
 
 1. `save {"path":"<project>/source/<name>.sc"}`.
-2. Per body: `call_command {"id":"file.export_stl","params":{"path":"<project>/source/<name>-<body>.stl","bodies":["<body>"],"lay_on_print_faces":true}}`. Bodies that print together as one multi-colour object (an inlay, a badge on a face) are exported **without** `lay_on_print_faces`, so they stay aligned in the model's coordinates.
+2. Export one STL per body. Where a body lies decides where it prints, because `prep-print` builds the STLs of one print together **at their own coordinates** and only lowers them to the bed. A body laid on its print face is turned face-down at Z = 0 with its centre of mass over the origin, so two bodies laid that way land on top of each other. So:
+   - **One body alone on a plate** (each colour on its own plate, the usual case): `call_command {"id":"file.export_stl","params":{"path":"<project>/source/<name>-<body>.stl","bodies":["<body>"],"lay_on_print_faces":true}}`, and build it alone.
+   - **Several bodies printed together** (a multi-colour object such as an inlay or a badge on a face, or several parts on one plate): model them in place, already lying the way they print (print face down at Z = 0, apart by at least 5 mm when they are separate parts), and export each **without** `lay_on_print_faces`, so they keep their places. Look at them together in the 3D viewer before building.
 3. Read each body's slot: `measure {}` gives its `material`; the slot is the number after `חריץ` in the name, the colour is that material's colour (`material.list`). A body with no slot material: ask which filament before exporting.
 4. Record in `PROJECT.md` (files, parameters, Status, Next step) and add a line to `log.md`.
 

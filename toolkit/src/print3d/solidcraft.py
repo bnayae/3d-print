@@ -46,8 +46,15 @@ def find_cli(env: Mapping[str, str] = os.environ, run=subprocess.run) -> Path:
     raise EnvironmentProblem("SolidCraft was not found", hint=INSTALL_HINT)
 
 
-def mcp_argv(cli: Path, projects: Path) -> list[str]:
-    return [str(cli), "mcp", "--allow-path", str(projects)]
+def mcp_argv(cli: Path, projects: Path, work: Path | None = None, home: Path | None = None) -> list[str]:
+    """SolidCraft may write into the projects folder, and into the work folder Claude runs in when
+    that lies outside it (the plugin can be on in any folder). Never the home folder or root."""
+    argv = [str(cli), "mcp", "--allow-path", str(projects)]
+    if work is not None:
+        work, home = work.resolve(), (home or Path.home()).resolve()
+        if work not in (home, Path(work.anchor)) and not work.is_relative_to(projects.resolve()):
+            argv += ["--allow-path", str(work)]
+    return argv
 
 
 # Hebrew names for common filament colours; the nearest one names a slot's material.
@@ -111,7 +118,7 @@ def main() -> None:
     except Print3dError as e:
         print(f"{e}. {e.hint}", file=sys.stderr)
         sys.exit(1)
-    os.execv(str(cli), mcp_argv(cli, projects_dir()))
+    os.execv(str(cli), mcp_argv(cli, projects_dir(), Path.cwd()))
 
 
 if __name__ == "__main__":
