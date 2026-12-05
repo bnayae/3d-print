@@ -335,3 +335,28 @@ def test_build_keeps_changes_made_in_orca(capsys, template, stl, tmp_path, monke
     assert code == 2 and "OrcaSlicer" in env["error"] and "reslice" in env["hint"]
     code, env, _ = _build(capsys, stl, out, "--discard-slicer-changes")
     assert code == 0, env.get("error")
+
+
+SLOTS_1 = [{"slot": 1, "colour": "#ffffff", "material": "PLA", "has_filament": True}]
+
+
+def _cli(capsys, *argv):
+    code = cli.main([str(a) for a in argv])
+    return code, json.loads(capsys.readouterr().out)
+
+
+def test_solidcraft_materials_reads_the_printer(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_printer_config", lambda: None)
+    monkeypatch.setattr(cli.status, "read_status", lambda cfg: {"reachable": True, "slots": SLOTS_1})
+    code, out = _cli(capsys, "solidcraft-materials", "--existing", "חריץ 1 · PLA · אדום")
+    assert code == 0
+    assert out["outputs"]["materials"] == [{"op": "edit", "slot": 1, "material": "חריץ 1 · PLA · אדום",
+                                            "name": "חריץ 1 · PLA · לבן", "color": "#FFFFFF",
+                                            "density_g_cm3": 1.24}]
+
+
+def test_solidcraft_materials_with_the_printer_off(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_printer_config", lambda: None)
+    monkeypatch.setattr(cli.status, "read_status", lambda cfg: {"reachable": False, "state": "unreachable"})
+    code, out = _cli(capsys, "solidcraft-materials")
+    assert code == 3 and not out["ok"] and out["hint"]

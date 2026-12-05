@@ -9,12 +9,12 @@ import sys
 import traceback
 from pathlib import Path
 
-from print3d import appsnap, panestate, pipeline, status
+from print3d import appsnap, panestate, pipeline, solidcraft, status
 from print3d.config import load_printer_config
 from print3d.config import projects_dir
 from print3d.environment import run_env
 from print3d.viewer import DEFAULT_TRIANGLES, build_viewer
-from print3d.errors import BadInput, Print3dError
+from print3d.errors import BadInput, EnvironmentProblem, Print3dError
 from print3d.inspect import inspect_file
 from print3d.projectdir import ensure_private_ignored, init_project
 from print3d.slicing.template import setup_template
@@ -65,6 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", required=True, type=Path)
     _add_project_args(sub.add_parser("build", help="project, slice and package in one go"))
     sub.add_parser("status", help="printer state as JSON (read-only)")
+    p = sub.add_parser("solidcraft-materials", help="the loaded filaments as SolidCraft materials to create or edit")
+    p.add_argument("--existing", action="append", default=[], metavar="NAME",
+                   help="a material the open design already has (repeat)")
     p = sub.add_parser("reslice", help="slice a project as saved in OrcaSlicer and package it again")
     p.add_argument("project", type=Path)
     p = sub.add_parser("app", help="the הדפסה app: its snapshot and where it is published")
@@ -165,6 +168,12 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         return pipeline.reslice(a.project), None
     if a.command == "app":
         return _app(a), None
+    if a.command == "solidcraft-materials":
+        printer = status.read_status(load_printer_config())
+        if not printer.get("reachable"):
+            raise EnvironmentProblem("The printer is not reachable, so the filaments can't be read",
+                                     hint="Keep the materials the design already has; sync again when the printer is on.")
+        return {"materials": solidcraft.plan_materials(printer.get("slots") or [], a.existing)}, None
     if a.command == "status":
         return status.read_status(load_printer_config()), None
     if a.command == "env":

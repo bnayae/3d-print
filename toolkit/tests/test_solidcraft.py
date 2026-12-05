@@ -68,3 +68,40 @@ def test_main_execs_the_server(monkeypatch, tmp_path):
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
     solidcraft.main()
     assert calls == [(str(cli), [str(cli), "mcp", "--allow-path", str(tmp_path / "p")])]
+
+
+def test_colour_name_matches_the_pane():
+    assert solidcraft.colour_name("#067749") == "ירוק"
+    assert solidcraft.colour_name("#FFFFFF") == "לבן"
+    assert solidcraft.colour_name("not-a-colour") == "not-a-colour"
+
+
+def test_material_name():
+    assert solidcraft.material_name(2, "PLA", "#C81E28") == "חריץ 2 · PLA · אדום"
+    assert solidcraft.material_name(3, "", "#000000") == "חריץ 3 · ? · שחור"
+
+
+SLOTS = [{"slot": 1, "colour": "#FFFFFF", "material": "PLA", "has_filament": True},
+         {"slot": 2, "colour": "#1E50C8", "material": "PETG", "has_filament": True},
+         {"slot": 3, "colour": "#C81E28", "material": "PLA", "has_filament": False},
+         {"slot": 4, "colour": "#808080", "material": "Silk", "has_filament": True}]
+
+
+def test_plan_creates_one_material_per_loaded_slot():
+    plan = solidcraft.plan_materials(SLOTS, existing=["Default", "PLA"])
+    assert [(m["op"], m["slot"], m["name"]) for m in plan] == [
+        ("create", 1, "חריץ 1 · PLA · לבן"), ("create", 2, "חריץ 2 · PETG · כחול"),
+        ("create", 4, "חריץ 4 · Silk · אפור")]
+    assert [m["density_g_cm3"] for m in plan] == [1.24, 1.27, 1.24]
+    assert plan[1]["color"] == "#1E50C8"
+
+
+def test_a_swapped_spool_edits_the_slots_material_in_place():
+    plan = solidcraft.plan_materials(SLOTS[:1], existing=["חריץ 1 · PLA · אדום", "חריץ 2 · PLA · לבן"])
+    assert plan == [{"op": "edit", "slot": 1, "material": "חריץ 1 · PLA · אדום", "name": "חריץ 1 · PLA · לבן",
+                     "color": "#FFFFFF", "density_g_cm3": 1.24}]
+
+
+def test_slot_10_is_not_mistaken_for_slot_1():
+    plan = solidcraft.plan_materials(SLOTS[:1], existing=["חריץ 10 · PLA · אדום"])
+    assert plan[0]["op"] == "create"
