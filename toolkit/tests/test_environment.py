@@ -123,3 +123,8 @@ def test_env_reports_solidcraft(env, capsys, tmp_path, monkeypatch):
     monkeypatch.setenv("SOLIDCRAFT_CLI", str(cli))
     _, out = run(capsys, "env", "--check")
     assert checks(out)["SolidCraft"]["ok"] and checks(out)["SolidCraft"]["detail"] == str(cli)
+
+
+def test_projects_claude_md_lists_print_design(env, capsys):
+    run(capsys, "env")
+    assert "`print-design`" in (env / "projects" / "CLAUDE.md").read_text()

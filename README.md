@@ -1,6 +1,6 @@
 # 3d-print
 
-A Claude Code plugin that takes you from a print idea to a finished print on the **FlashForge AD5X** (with its 4-colour filament feeder): it prepares the model, slices it, checks the printer, starts the print and watches it. No 3D printing experience needed.
+A Claude Code plugin that takes you from a print idea to a finished print on the **FlashForge AD5X** (with its 4-colour filament feeder): it designs parts with you live in [SolidCraft](https://solidcraft.io) (or prepares a downloaded model), slices it, checks the printer, starts the print and watches it. No 3D printing experience needed.
 
 <!-- demo.gif: render with `vhs docs/media/demo.tape` -->
 
@@ -8,7 +8,7 @@ A Claude Code plugin that takes you from a print idea to a finished print on the
 
 You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claude.com/claude-code) in VS Code or a terminal. The plugin is installed per folder, never for your whole account; Claude Desktop doesn't load per-folder plugins reliably yet.
 
-1. **Install** [uv](https://docs.astral.sh/uv/) (`brew install uv`) and [OrcaSlicer 2.5.1](https://github.com/OrcaSlicer/OrcaSlicer/releases).
+1. **Install** [uv](https://docs.astral.sh/uv/) (`brew install uv`), [OrcaSlicer 2.5.1](https://github.com/OrcaSlicer/OrcaSlicer/releases) (runs hidden, as the slicer) and, to design your own parts, [SolidCraft](https://solidcraft.io).
 2. **Install the plugin into your projects folder.** Clone this repo, then in a terminal:
 
    ```bash
