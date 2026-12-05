@@ -30,7 +30,7 @@ You need a Mac on the same Wi-Fi as the printer, and [Claude Code](https://claud
 - "How is the print going? Show me the camera."
 - "Pause the print" / "Cancel the print"
 
-Claude replies in your language (Hebrew works too) and asks before anything physical happens.
+Claude replies in Hebrew, right to left, unless you ask for another language (or set one in your profile during setup), and asks before anything physical happens.
 
 ## Docs
 

@@ -9,7 +9,7 @@ Prepare everything print projects need, and keep it current. Rerunning is always
 
 ## Ground rules
 
-- **Language:** read `~/.config/3d-print/user.md` if it exists and answer in its language and formatting. If it doesn't exist, answer in the language the user writes in, and create it in Step 3.
+- **Language:** reply in Hebrew, right to left, unless the user asks for another language or `~/.config/3d-print/user.md` names one. Hebrew must read fully right to left: start every line, bullet and heading with a real Hebrew word, and put Latin text, numbers, code, paths and URLs mid-sentence. Never write direction marks (RLM, U+200F) in any form: the chat shows them as raw text such as `\u200F`. No tables. Keep file names, commands and error codes unchanged.
 - **No technical steps for the user** (P2): run every command yourself. Ask only for what only the user can know or do (the printer's IP, serial number and check code, preferred language, who uses the projects).
 - **Never print or log secret values.** Report `printer.env` by key names only.
 
@@ -33,7 +33,7 @@ Run `3dp env --check` and show the result as a short list in plain words (✅ / 
 - **printer config:** if `printer.env` is missing or incomplete, explain where each value is on the printer (Settings → Network for the IP and LAN Only mode with its check code; Settings → About for the serial). Write the file yourself only from values the user gives, at `~/.config/3d-print/printer.env` with mode 600, and never echo them back. Then a read-only `printer_status` confirms it works.
 - **OrcaSlicer:** if missing, tell the user it's a free app to install once from orcaslicer.com (they never need to open it). Recheck after.
 - **slicing templates:** never send the user to OrcaSlicer. Look for an existing export (`mdfind -name .gcode.3mf`, prefer a single-colour PLA AD5X file the printer has accepted, i.e. listed by `list_files`) and run `3dp setup --from "<file>" --material PLA`. Only if none exists, explain in one sentence what's missing and ask how to proceed.
-- **user profile:** ask two things, each with a recommended answer: the preferred language for replies and screens, and who uses the projects (roles such as "parent" or "child learner"; no real names needed). Write `~/.config/3d-print/user.md` (mode 600) with `## Language`, `## Household` and `## Per project` sections. For a right-to-left language, include the formatting rule: start every line with a word in that language, or an RLM mark (U+200F) before Latin text, numbers or code, and avoid tables.
+- **user profile:** ask two things, each with a recommended answer: the preferred language for replies and screens, and who uses the projects (roles such as "parent" or "child learner"; no real names needed). Write `~/.config/3d-print/user.md` (mode 600) with `## Language`, `## Household` and `## Per project` sections. Recommend Hebrew as the language. Write the rule as: always answer in that language, whatever language the user writes in, unless they ask to switch. For a right-to-left language, include the formatting rule: start every line, bullet and heading with a real word in that language, put Latin text, numbers, code and URLs mid-sentence, never write direction marks (RLM, U+200F) in any form, and avoid tables.
 
 ## Step 2b: the הדפסה app (phone, second screen, Claude desktop)
 

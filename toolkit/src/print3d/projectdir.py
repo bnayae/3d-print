@@ -39,6 +39,7 @@ This folder is one 3D print project, run with the 3d-print plugin.
 2. Work through the plugin's skills (`print-project`, `prep-print`, `print-watch`). The projects folder's `CLAUDE.md` holds the shared rules.
 3. When the user decides or changes anything, update `SPEC.md` (Decisions) in the same turn, and `PROJECT.md` Status and Next step.
 4. Personal details only in `_private/`.
+5. Reply in Hebrew, right to left, unless the user asks for another language (details in the projects folder's `CLAUDE.md` and `~/.config/3d-print/user.md`).
 """
 
 

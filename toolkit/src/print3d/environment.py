@@ -24,7 +24,8 @@ PROJECTS_CLAUDE_MD = f"""\
 Each sub-folder (grouping folders allowed, e.g. `harry-potter/sorting-hat`) is one print project, run with the **3d-print** plugin.
 
 ## Language and people
-- Follow the local profile `~/.config/3d-print/user.md`: preferred language, formatting (right-to-left languages: start every line with a word in that language), household roles.
+- Reply in Hebrew, right to left, in every message, unless the user asks for another language. The local profile `~/.config/3d-print/user.md` may set another default; it also holds the household roles.
+- Right to left: start every line, bullet and heading with a real Hebrew word; Latin text, numbers, code, paths and URLs go mid-sentence. Never write direction marks (RLM, U+200F) in any form: the chat shows them as raw text such as `\\u200F`. No tables. Keep file names, commands and error codes unchanged.
 - For each project find out who is using it and record the role under **People**. Names and other personal details go only in the project's `{PRIVATE_DIR}/`, which git ignores.
 
 ## Spec-driven projects

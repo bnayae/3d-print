@@ -1,5 +1,5 @@
 // The 3d-print plugin's hooks module: the "הדפסה" pane beside the chat, a band above the
-// prompt while printing, and toasts on state changes.
+// prompt while printing, toasts on state changes, and Hebrew replies drawn right to left.
 //
 // It never commands the printer. It reads two things through the toolkit (`3dp pane where`,
 // `3dp status`) and the files the skills write (pane.json, build.json), and it
@@ -12,6 +12,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Build, PaneFile, PrinterStatus, Snapshot } from '../types'
 import { drawPane, drawWidget } from './draw'
 import type { Actions, ViewModel } from './draw'
+import { drawReply, hasHebrew } from './rtl'
 import { bandText, fixMessage, isRunning, printBlocker, printMessage, stageOf, toastFor, useSlicerMessage } from './logic'
 
 type $T = EngineInterface
@@ -276,5 +277,11 @@ export const register: Register = on => {
     if (!text) return next(e)
     const { Text } = $.ui.resolve(e)
     return <Text dir="rtl">{text}</Text>
+  })
+
+  // The chat aligns every paragraph left; a reply that holds Hebrew is redrawn right to left.
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    if (!hasHebrew(e.props.text)) return next(e)
+    return drawReply($.ui.resolve(e), e.props.text)
   })
 }

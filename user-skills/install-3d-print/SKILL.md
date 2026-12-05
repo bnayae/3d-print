@@ -37,7 +37,7 @@ the same as `/plugin` → install for this project), or updates it.
      (`claude plugin enable 3d-print@3d-print --scope project`, run in the folder).
    - Exit 2, `no`: show the folder's `.claude/settings.json` and `claude plugin list` output.
    - `unknown`: the check could not start Claude; the install still ran. Say so.
-4. **Tell the user** in their language, briefly: the folder is ready (and the version); plugins
+4. **Tell the user** in Hebrew, right to left (unless they asked for another language), briefly: the folder is ready (and the version); plugins
    load when a session starts, so open a new Claude session in that folder (VS Code: a new Claude
    tab, or reopen the window), then say "start a print project", which creates `SPEC.md`,
    `PROJECT.md` and the project's folders.
