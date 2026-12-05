@@ -14,6 +14,7 @@ Design what the user wants to print, together, in SolidCraft: the user watches t
 - **No technical steps for the user.** Claude runs every command. The user only describes, looks and points.
 - **"This" means SolidCraft's selection.** Every SolidCraft reply ends with what the user has selected in the window (`[Selected in SolidCraft right now: ...]`); "this", "here" or "the selected" refer to it.
 - **Never lose the user's work.** Never call `new_design` or `open` over a design with unsaved changes without asking (`documents` shows unsaved tabs).
+- **Use this plugin's SolidCraft server** (its tools are named `mcp__plugin_3d-print_solidcraft__…`). It may save into the projects folder. A `solidcraft` server that SolidCraft added to Claude by itself has no such permission: its `save` and export fail with "outside the folders this agent may use".
 - **SolidCraft can't reach the printer.** The filaments come from our `3dp` toolkit and `ad5x` tools; slicing and printing stay with `prep-print`.
 
 ## Running the toolkit
@@ -27,9 +28,9 @@ Quote every path. Each command prints one JSON envelope `{ok, command, outputs, 
 ## Step 0: open SolidCraft, live
 
 1. Before any SolidCraft MCP call, open the window: `open -a SolidCraft "<project>/source/<newest>.sc"`, or `open -a SolidCraft` when the project has no design yet. If `open` fails, SolidCraft isn't installed: give the user https://solidcraft.io and stop.
-2. Call `version`. `mode` says whether the server drives the window. If it is headless, wait a few seconds and call `version` once more (the first call after the app starts is bridged).
-3. Still headless: if this session already holds design work, `save` it to `source/<name>.sc`, open that file with `open -a`, and go on. Otherwise tell the user plainly that the window isn't connected and that you work without it, with a picture after each stage.
-4. `inspect_design {"measure":false,"sketches":false}`: what is open now.
+2. `inspect_design {"measure":false,"sketches":false}` (what is open now) also tells the mode: the server's instructions end with `Backend: connected to the SolidCraft app` when it drives the window, and a headless reply carries a note that it is a headless session the user cannot see. (`version` is not among the tools Claude gets.)
+3. **Headless while the app is open** means SolidCraft isn't accepting agents. Ask the user, once, to turn on SolidCraft › Preferences › Assistant › **Let AI agents connect** (it stays on; the app then listens on 127.0.0.1:7878). The next call connects as long as this session has no design work yet; otherwise it needs a new Claude session.
+4. Still headless (the user can't change it now): say plainly that the window isn't connected and that you work without it, with a picture after each stage. If this session already holds design work, `save` it to `source/<name>.sc` so it can be opened in the window later.
 
 The pane's **↗ SolidCraft** button sends `print-pane: {"action":"open-solidcraft","project":"<path>"}`: run Step 0 for that project, then Step 2. With no design yet, ask what to make (Step 1).
 
