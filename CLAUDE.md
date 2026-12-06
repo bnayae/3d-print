@@ -6,7 +6,7 @@ A Claude plugin for the user's 3D printing workflow: find a model, download it, 
 
 **The goal: nobody can have grounds to sue us.** This is a hobby project, published on a public GitHub repo. When legal safety and convenience conflict, choose legal safety.
 
-**Our license:** MIT (to be confirmed when the repo is created). Moving the project to **AGPL-3.0** is allowed only if avoiding AGPL code becomes impractical, and **only with the user's explicit approval**. Never relicense, or add AGPL code, on your own initiative.
+**Our license:** MIT, final (user decision, 2026-12-06). The project is never relicensed to GPL or AGPL, and no GPL/AGPL code enters the repo. The repo holds no 3D models; they live in the projects folder. OrcaSlicer (AGPL) stays only as a separate program the user installs, which does not affect our license.
 
 We own our code. We take ideas, and sometimes code, from open-source projects, but nothing in the plugin depends on a project we don't control without a pinned version and a record of why we use it.
 
