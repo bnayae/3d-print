@@ -89,9 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     who.add_argument("--todo-user", metavar="TEXT", help="what the user needs to do now")
     who.add_argument("--todo-claude", metavar="TEXT", help="what Claude is doing now")
     who.add_argument("--todo-none", action="store_true", help="nothing to do")
-    p.add_argument("--todo-reply", metavar="TEXT", help="with --todo-user: the text its button sends")
     p.add_argument("--viewer-url")
-    p.add_argument("--build", type=Path, help="print/build.json, for the ready-to-print card")
     p = sub.add_parser("preview", help="write the 3D viewer page (scale and fit to bed)")
     p.add_argument("--part", action="append", default=[], metavar="STL:NAME:FILAMENT", required=True)
     p.add_argument("--colour", action="append", default=[], metavar="#RRGGBB")
@@ -115,15 +113,8 @@ def _app(a) -> dict:
         return appsnap.app_where()
     if a.app_command == "set":
         return appsnap.app_set(a.slug, a.url)
-    pane = panestate.read_state()
-    build = None
-    if pane and pane.get("build"):
-        try:
-            build = json.loads(Path(pane["build"]).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            build = None
     printer = status.read_status(load_printer_config()) if a.status else None
-    return appsnap.snapshot(pane, build, printer)
+    return appsnap.snapshot(panestate.read_state(), printer)
 
 
 def _pane(a) -> dict:
@@ -131,16 +122,14 @@ def _pane(a) -> dict:
         return {"path": str(panestate.state_path())}
     if a.pane_command == "show":
         return panestate.read_state() or {}
-    if a.todo_reply and not a.todo_user:
-        raise BadInput("--todo-reply needs --todo-user", hint="Only a user todo has a reply button.")
     todo = None
     if a.todo_user:
-        todo = {"who": "user", "text": a.todo_user, "reply": a.todo_reply}
+        todo = {"who": "user", "text": a.todo_user}
     elif a.todo_claude:
-        todo = {"who": "claude", "text": a.todo_claude, "reply": None}
+        todo = {"who": "claude", "text": a.todo_claude}
     elif a.todo_none:
-        todo = {"who": "none", "text": "", "reply": None}
-    return panestate.set_state(a.project, stage=a.stage, todo=todo, viewer_url=a.viewer_url, build=a.build)
+        todo = {"who": "none", "text": ""}
+    return panestate.set_state(a.project, stage=a.stage, todo=todo, viewer_url=a.viewer_url)
 
 
 def _run(a, warnings: list[str]) -> tuple[dict, str | None]:

@@ -54,6 +54,8 @@ def test_preview_cli_writes_viewer_page(tmp_path, capsys):
     assert idx.max() < len(pos) and pos[:, 2].min() == pytest.approx(0, abs=1e-4)
     assert np.ptp(pos[:, 0]) == pytest.approx(60, abs=0.5)
     assert env["outputs"]["triangles"] == len(idx) // 3
+    # the print pane shows no model pictures any more, so none are drawn
+    assert "pane_views" not in env["outputs"] and not (out.parent / "pane").exists()
 
 
 def test_preview_cli_escapes_script_breakers(tmp_path, capsys):

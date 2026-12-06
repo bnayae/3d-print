@@ -5,7 +5,6 @@ import type { Engine } from 'claude-code/testing'
 import { endsAt, fixMessage, formatMinutes, solidcraftMessage } from './logic'
 
 const STATE = '/state/3d-print/pane.json'
-const VIEWS = '/p/hat/preview/pane/views.json'
 
 const PANE = {
   plugin: '3d-print',
@@ -36,7 +35,6 @@ const PRINTING = {
 type World = {
   pane?: Record<string, unknown>
   status?: Record<string, unknown>
-  views?: boolean
   mtimes?: Record<string, number>
   app?: Record<string, unknown>
   openAppFails?: boolean
@@ -49,15 +47,7 @@ function world(on: On, w: World) {
   const sent: string[] = []
   const toasts: string[] = []
   const files: Record<string, string> = {}
-  if (w.pane) files[STATE] = JSON.stringify({ project: '/p/hat', title: 'כובע', views: null, updated_at: 't1', ...w.pane })
-  if (w.views) {
-    files[VIEWS] = JSON.stringify({ title: 'כובע', size_mm: [137.9, 66.3, 24], parts: [], views: {
-      '000': 'view-000.svg', '045': 'view-045.svg', '090': 'view-090.svg', '135': 'view-135.svg',
-      '180': 'view-180.svg', '225': 'view-225.svg', '270': 'view-270.svg', '315': 'view-315.svg', top: 'view-top.svg',
-      bottom: 'view-bottom.svg' } })
-    for (const k of ['000', '045', '090', '135', '180', '225', '270', '315', 'top', 'bottom'])
-      files[`/p/hat/preview/pane/view-${k}.svg`] = `<svg xmlns="http://www.w3.org/2000/svg"><title>${k}</title></svg>`
-  }
+  if (w.pane) files[STATE] = JSON.stringify({ project: '/p/hat', title: 'כובע', updated_at: 't1', ...w.pane })
   on('fs.read', (_, e) => {
     const text = files[e.path]
     if (text === undefined) throw new Error(`no file ${e.path}`)
@@ -174,7 +164,7 @@ test('a broken toolkit is retried at most once a minute', async ($, on) => {
 // ---------- pops up when needed ----------
 
 const pane = (extra: Record<string, unknown>) =>
-  JSON.stringify({ project: '/p/hat', title: 'כובע', views: null, ...extra })
+  JSON.stringify({ project: '/p/hat', title: 'כובע', ...extra })
 
 test('pops up when the printer finishes, and not on a plain refresh', async ($, on) => {
   const cfg: World = { pane: { stage: 'printing' }, status: PRINTING }
@@ -257,9 +247,9 @@ test('no project: no SolidCraft button', async ($, on) => {
 })
 
 test('the pane is only status: no stages, slots, ready card, todo or OrcaSlicer button', async ($, on) => {
-  // A pane.json from an older plugin still names a build and a todo with a reply: none of it is drawn.
-  world(on, { pane: { stage: 'ready', build: '/p/hat/print/build.json', todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } },
-              views: true })
+  // A pane.json from an older plugin still names pictures, a build and a todo with a reply: none of it is drawn.
+  world(on, { pane: { stage: 'ready', views: '/p/hat/preview/pane/views.json', build: '/p/hat/print/build.json',
+                      todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } } })
   const ui = await open($)
   for (const key of ['stages', 'slots', 'ready', 'print', 'plate', 'open-slicer', 'open-3d', 'todo', 'reply'])
     expect(await ui.find({ key }), key).toBeUndefined()
@@ -289,7 +279,7 @@ test('the header buttons sit together on the left, the title on the right', asyn
   const ui = await open($)
   const buttons = await ui.find({ type: 'Box', key: 'buttons' })
   expect(buttons?.props.flexDirection).toBe('row-reverse')
-  expect(buttons?.children?.map(c => c.props.key)).toEqual(['open-solidcraft', 'open-app'])
+  expect(buttons?.children?.map(c => (c as { props: { key?: string } }).props.key)).toEqual(['open-solidcraft', 'open-app'])
   await ui.unmount()
 })
 

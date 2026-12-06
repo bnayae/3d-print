@@ -31,7 +31,6 @@ export function merge(prevDoc, snap, nowMs) {
   const fresh = snap.status != null
   return {
     pane: snap.pane ?? null,
-    build: snap.build ?? null,
     status: fresh ? snap.status : prevDoc?.status ?? null,
     status_at: fresh ? nowMs : prevDoc?.status_at ?? null,
     bridge_at: nowMs,

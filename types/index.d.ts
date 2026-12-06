@@ -2,17 +2,15 @@
 
 export type Stage = 'idea' | 'model' | 'size' | 'slice' | 'ready' | 'printing' | 'feedback'
 
-export type Todo = { who: 'user' | 'claude' | 'none'; text: string; reply: string | null }
+export type Todo = { who: 'user' | 'claude' | 'none'; text: string }
 
 /** pane.json, written by `3dp pane set`. */
 export type PaneFile = {
   project: string
   title: string
-  views: string | null
   stage?: Stage
   todo?: Todo
   viewer_url?: string
-  build?: string
   updated_at: string
 }
 

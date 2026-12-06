@@ -29,30 +29,26 @@ PANE = {
     "viewer_url": "file:///x/viewer.html", "build": "/Users/x/p/print/build.json",
     "updated_at": "2026-12-03T10:00:00",
 }
-BUILD = {"seconds": 3600, "total_g": 12.5, "used_g": [10, 2.5], "colours": ["#FFFFFF", "#161616"],
-         "mapping": [{"tool": 0, "slot": 1}], "project": "/Users/x/p/print/hat.3mf",
-         "package": "/Users/x/p/print/hat.gcode.3mf"}
 STATUS = {"reachable": True, "state": "printing", "checked_at": "2026-12-03T10:00:01", "progress": 0.4,
           "file": "/data/hat.gcode.3mf", "slots": []}
 
 
 def test_snapshot_drops_paths_and_non_https_viewer():
-    s = snapshot(PANE, BUILD, STATUS)
+    s = snapshot(PANE, STATUS)
     assert s["pane"] == {"title": "כובע", "stage": "printing", "todo": {"who": "user", "text": "נקה את המשטח"}}
-    assert s["build"] == {"seconds": 3600, "total_g": 12.5, "colours": ["#FFFFFF", "#161616"],
-                          "mapping": [{"tool": 0, "slot": 1}]}
+    assert set(s) == {"pane", "status"}  # the app never showed the build
     assert s["status"]["file"] == "hat.gcode.3mf"
     assert s["status"]["progress"] == 0.4
     assert "/Users/" not in json.dumps(s)
 
 
 def test_snapshot_keeps_https_viewer():
-    s = snapshot({**PANE, "viewer_url": "https://claude.ai/artifact/abc"}, None, None)
+    s = snapshot({**PANE, "viewer_url": "https://claude.ai/artifact/abc"}, None)
     assert s["pane"]["viewer_url"] == "https://claude.ai/artifact/abc"
 
 
 def test_snapshot_empty():
-    assert snapshot(None, None, None) == {"pane": None, "build": None, "status": None}
+    assert snapshot(None, None) == {"pane": None, "status": None}
 
 
 def test_app_where_without_config(homes):
@@ -83,18 +79,16 @@ def test_cli_app_snapshot_without_status_never_polls(homes, capsys, monkeypatch)
     monkeypatch.setattr(cli.status, "read_status", boom)
     code, out = run(capsys, "app", "snapshot")
     assert out["ok"] is True
-    assert out["outputs"] == {"pane": None, "build": None, "status": None}
+    assert out["outputs"] == {"pane": None, "status": None}
 
 
-def test_cli_app_snapshot_reads_pane_and_build(homes, capsys, tmp_path, monkeypatch):
+def test_cli_app_snapshot_reads_the_pane(homes, capsys, tmp_path, monkeypatch):
     proj = tmp_path / "hat"
-    (proj / "print").mkdir(parents=True)
-    (proj / "print" / "build.json").write_text(json.dumps(BUILD))
-    run(capsys, "pane", "set", "--project", proj, "--stage", "ready", "--build", proj / "print" / "build.json")
+    proj.mkdir()
+    run(capsys, "pane", "set", "--project", proj, "--stage", "ready")
     monkeypatch.setattr(cli.status, "read_status", lambda cfg: {**STATUS, "reachable": False, "state": "offline"})
     code, out = run(capsys, "app", "snapshot", "--status")
     assert out["outputs"]["pane"]["stage"] == "ready"
-    assert out["outputs"]["build"]["seconds"] == 3600
     assert out["outputs"]["status"]["reachable"] is False
 
 
@@ -105,6 +99,6 @@ def test_app_where_without_app_files_is_stale_not_an_error(homes, monkeypatch):
 
 
 def test_snapshot_drops_reason_and_checked_at():
-    s = snapshot(None, None, {"reachable": False, "state": "offline", "checked_at": "t",
+    s = snapshot(None, {"reachable": False, "state": "offline", "checked_at": "t",
                               "reason": "Could not reach the printer at 192.168.1.20:8898"})
     assert s["status"] == {"reachable": False, "state": "offline"}

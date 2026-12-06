@@ -94,7 +94,7 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 - `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`**, so the colours in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
 - Scale: `--scale` takes one factor (`0.8` or `80%`) or X,Y,Z factors from the viewer's choice; `--fit bed` picks the largest size that fits with a 5 mm margin. Never both.
 - Optional: `--set key=value` for slicer overrides (e.g. `--set layer_height=0.12`, or the designer's settings from a downloaded 3MF), `--bed-centre X,Y` (default 110,110), `--title`.
-- Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g` per filament, `total_g`, `colours`, `tool_count`, `mapping`, `scale`). `3dp preview` also writes the pane's model pictures (`preview/pane/`).
+- Output: `<name>.gcode.3mf` and `print/build.json` (`seconds`, `used_g` per filament, `total_g`, `colours`, `tool_count`, `mapping`, `scale`).
 - Warning "Setting X=… did not reach the G-code" → OrcaSlicer sliced that setting at its preset value, so the file isn't what was asked for. Don't print it: tell the user which setting and the value used, and report it as a toolkit bug.
 - Warning "Parts overlap the prime tower" → rebuild with `--bed-centre 100,100` (the prime tower is the small block that cleans the nozzle between colours).
 - Orca error "empty first layer" → the model doesn't sit flat or the mesh has a gap at the bottom. Check the orientation (`3dp inspect`), never delete faces to "clean" a mesh, and retry.
@@ -116,7 +116,7 @@ Re-run 3a with `--build "<project>/print/build.json"` and republish the same art
 
 First, silently: `printer_status` (is it ready, or still showing a completed or cancelled job?) and, only if the printer has a camera, a `camera_snapshot` of the plate (the AD5X camera is an add-on; without it, skip the picture and still ask the plate question).
 
-**Pane:** `--stage ready --build "<project>/print/build.json" --todo-user "השב 'הדפס'"`. The pane shows only the printer's status; the start OK comes in the chat.
+**Pane:** `--stage ready --todo-user "השב 'הדפס'"`. The pane shows only the printer's status; the start OK comes in the chat.
 
 Then send **one short message** (see `references/ready-to-print.md` for the exact content and when each reminder applies):
 

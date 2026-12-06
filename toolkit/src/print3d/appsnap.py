@@ -20,14 +20,13 @@ APP_FILES = ("index.html", "logic.js")
 # Not "reason" (an unreachable printer's reason names its LAN address) nor "checked_at" (unused).
 STATUS_KEYS = ("reachable", "state", "progress", "layer", "layers", "elapsed_s",
                "remaining_s", "nozzle", "bed", "error", "file", "slots", "active_slot")
-BUILD_KEYS = ("seconds", "total_g", "colours", "mapping")
 
 
 def _https(url) -> bool:
     return isinstance(url, str) and url.startswith("https://")
 
 
-def snapshot(pane: dict | None, build: dict | None, status: dict | None) -> dict:
+def snapshot(pane: dict | None, status: dict | None) -> dict:
     out_pane = None
     if pane:
         out_pane = {k: pane[k] for k in ("title", "stage") if pane.get(k) is not None}
@@ -36,13 +35,12 @@ def snapshot(pane: dict | None, build: dict | None, status: dict | None) -> dict
             out_pane["todo"] = {"who": todo.get("who"), "text": todo.get("text", "")}
         if _https(pane.get("viewer_url")):
             out_pane["viewer_url"] = pane["viewer_url"]
-    out_build = {k: build[k] for k in BUILD_KEYS if k in build} if build else None
     out_status = None
     if status:
         out_status = {k: status[k] for k in STATUS_KEYS if k in status}
         if isinstance(out_status.get("file"), str):
             out_status["file"] = PurePosixPath(out_status["file"]).name
-    return {"pane": out_pane, "build": out_build, "status": out_status}
+    return {"pane": out_pane, "status": out_status}
 
 
 def _config() -> Path:

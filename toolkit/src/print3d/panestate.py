@@ -41,7 +41,7 @@ def _title(project: Path) -> str:
 
 
 def set_state(project: Path, *, stage: str | None = None, todo: dict | None = None,
-              viewer_url: str | None = None, build: Path | None = None) -> dict:
+              viewer_url: str | None = None) -> dict:
     project = Path(project).expanduser().resolve()
     if stage is not None and stage not in STAGES:
         raise BadInput(f"Unknown stage {stage!r}", hint=f"Use one of: {', '.join(STAGES)}.")
@@ -51,10 +51,10 @@ def set_state(project: Path, *, stage: str | None = None, todo: dict | None = No
     state = old if old.get("project") == str(project) else {}
     state["project"] = str(project)
     state["title"] = _title(project)
-    views = project / "preview" / "pane" / "views.json"
-    state["views"] = str(views) if views.is_file() else None
-    for key, value in (("stage", stage), ("todo", todo), ("viewer_url", viewer_url),
-                       ("build", str(Path(build).expanduser().resolve()) if build else None)):
+    # Fields an older plugin wrote and nothing reads any more.
+    for gone in ("views", "build"):
+        state.pop(gone, None)
+    for key, value in (("stage", stage), ("todo", todo), ("viewer_url", viewer_url)):
         if value is not None:
             state[key] = value
     state["updated_at"] = datetime.now().isoformat(timespec="seconds")

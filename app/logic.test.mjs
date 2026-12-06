@@ -9,7 +9,7 @@ const PRINTING = { reachable: true, state: 'printing', progress: 0.42, layer: 30
     { slot: 1, colour: '#FFFFFF', material: 'PLA', has_filament: true },
     { slot: 2, colour: '#161616', material: 'PLA', has_filament: false },
   ], active_slot: 1 }
-const DOC = { pane: { title: 'כובע', stage: 'printing', todo: { who: 'none', text: '' } }, build: null,
+const DOC = { pane: { title: 'כובע', stage: 'printing', todo: { who: 'none', text: '' } },
   status: PRINTING, status_at: NOW - 5000, bridge_at: NOW - 5000 }
 
 test('constants', () => {
@@ -28,17 +28,18 @@ test('toolkitPath picks the newest 3d-print entry', () => {
 })
 
 test('merge keeps the last status when the snapshot has none', () => {
-  const next = merge(DOC, { pane: DOC.pane, build: null, status: null }, NOW)
+  const next = merge(DOC, { pane: DOC.pane, status: null }, NOW)
   assert.deepEqual(next.status, PRINTING)
   assert.equal(next.status_at, DOC.status_at)
   assert.equal(next.bridge_at, NOW)
 })
 
 test('merge takes a new status and stamps it', () => {
-  const next = merge(DOC, { pane: null, build: null, status: { reachable: false, state: 'offline' } }, NOW)
+  const next = merge(DOC, { pane: null, status: { reachable: false, state: 'offline' } }, NOW)
   assert.equal(next.status.reachable, false)
   assert.equal(next.status_at, NOW)
   assert.equal(next.pane, null)
+  assert.equal('build' in next, false)
 })
 
 test('shouldWrite: same content soon is skipped, heartbeat and changes are written', () => {
@@ -120,10 +121,10 @@ test('viewOf: the end time comes from when the printer was read, not from now', 
 
 test('bridgeStep: an unchanged reading is not written, and the printer is not polled again at once', () => {
   let state = { last: null, written: null }
-  let step = bridgeStep(state, { pane: DOC.pane, build: null, status: PRINTING }, NOW)
+  let step = bridgeStep(state, { pane: DOC.pane, status: PRINTING }, NOW)
   assert.ok(step.write)
   state = step.state
-  step = bridgeStep(state, { pane: DOC.pane, build: null, status: { ...PRINTING } }, NOW + 10_000)
+  step = bridgeStep(state, { pane: DOC.pane, status: { ...PRINTING } }, NOW + 10_000)
   assert.equal(step.write, null)
   assert.equal(statusDue(step.state.last, NOW + 15_000), false)
   assert.equal(statusDue(step.state.last, NOW + 20_000), true)

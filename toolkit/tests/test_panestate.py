@@ -30,7 +30,7 @@ def test_stages_in_order():
 
 def test_set_then_merge(xdg, proj):
     set_state(proj, stage="size")
-    s = set_state(proj, todo={"who": "user", "text": "בחר גודל", "reply": None})
+    s = set_state(proj, todo={"who": "user", "text": "בחר גודל"})
     assert s["stage"] == "size" and s["todo"]["text"] == "בחר גודל" and s["updated_at"]
     assert read_state() == s
 
@@ -59,14 +59,12 @@ def test_bad_stage_rejected(xdg, proj):
 
 def test_bad_todo_rejected(xdg, proj):
     with pytest.raises(BadInput):
-        set_state(proj, todo={"who": "robot", "text": "x", "reply": None})
+        set_state(proj, todo={"who": "robot", "text": "x"})
 
 
-def test_views_found(xdg, proj):
-    assert set_state(proj)["views"] is None
-    (proj / "preview" / "pane").mkdir(parents=True)
-    (proj / "preview" / "pane" / "views.json").write_text("{}")
-    assert set_state(proj)["views"] == str(proj / "preview" / "pane" / "views.json")
+def test_the_state_holds_only_what_is_shown(xdg, proj):
+    s = set_state(proj, stage="ready", todo={"who": "user", "text": "x"}, viewer_url="https://claude.ai/artifact/a")
+    assert set(s) == {"project", "title", "stage", "todo", "viewer_url", "updated_at"}
 
 
 def test_read_state_missing(xdg):
@@ -74,13 +72,11 @@ def test_read_state_missing(xdg):
 
 
 def test_cli_where_and_set(xdg, proj, capsys):
-    code = cli.main(["pane", "set", "--project", str(proj), "--stage", "ready",
-                     "--todo-user", "השב הדפס", "--todo-reply", "הדפס", "--build", str(proj / "print" / "build.json")])
+    code = cli.main(["pane", "set", "--project", str(proj), "--stage", "ready", "--todo-user", "השב הדפס"])
     assert code == 0
     capsys.readouterr()
     s = json.loads(state_path().read_text(encoding="utf-8"))
-    assert s["todo"] == {"who": "user", "text": "השב הדפס", "reply": "הדפס"}
-    assert s["build"] == str(proj / "print" / "build.json")
+    assert s["todo"] == {"who": "user", "text": "השב הדפס"}
     assert cli.main(["pane", "where"]) == 0
     assert json.loads(capsys.readouterr().out)["outputs"]["path"] == str(state_path())
 
@@ -90,4 +86,9 @@ def test_cli_todo_none_and_show(xdg, proj, capsys):
     cli.main(["pane", "set", "--project", str(proj), "--todo-none"])
     capsys.readouterr()
     cli.main(["pane", "show"])
-    assert json.loads(capsys.readouterr().out)["outputs"]["todo"] == {"who": "none", "text": "", "reply": None}
+    assert json.loads(capsys.readouterr().out)["outputs"]["todo"] == {"who": "none", "text": ""}
+
+
+@pytest.mark.parametrize("gone", [["--todo-reply", "הדפס"], ["--build", "print/build.json"]])
+def test_cli_pane_set_has_no_reply_or_build(xdg, proj, gone, capsys):
+    assert cli.main(["pane", "set", "--project", str(proj), "--todo-user", "x", *gone]) == 2
