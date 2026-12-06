@@ -140,3 +140,8 @@ def test_main_allows_the_folder_it_starts_in(monkeypatch, tmp_path):
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append(argv))
     solidcraft.main()
     assert calls[0][-2:] == ["--allow-path", str(work)]
+
+
+def test_a_slot_with_no_colour_gets_a_named_grey():
+    plan = solidcraft.plan_materials([{"slot": 1, "colour": "", "material": "PLA", "has_filament": True}], existing=[])
+    assert plan[0]["name"] == "חריץ 1 · PLA · ?" and plan[0]["color"] == "#808080"

@@ -1,8 +1,6 @@
 // Pure helpers for the print pane: no `$`, so they are easy to test.
 
-import type { PaneFile, PrinterStatus, Stage } from '../types'
-
-export const STAGES: readonly Stage[] = ['idea', 'model', 'size', 'slice', 'ready', 'printing', 'feedback']
+import type { PaneFile, PrinterStatus } from '../types'
 
 export const STATE_LABELS: Record<string, string> = {
   ready: 'מוכנה',
@@ -19,12 +17,6 @@ const RUNNING = new Set(['printing', 'paused'])
 
 export function isRunning(status: PrinterStatus | null): boolean {
   return !!status?.reachable && RUNNING.has(status.state)
-}
-
-/** A running print wins over what the state file says. */
-export function stageOf(pane: PaneFile | null, status: PrinterStatus | null): Stage {
-  if (isRunning(status)) return 'printing'
-  return pane?.stage ?? 'idea'
 }
 
 export function formatMinutes(seconds: number): string {

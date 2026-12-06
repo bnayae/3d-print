@@ -12,9 +12,9 @@ From an idea to a print. Claude does the clicking; you do the hands-on parts and
 
 ## The print pane
 
-A pane titled **הדפסה** opens when a project starts, and pops up again when the printer finishes or hits an error. It never takes the keyboard from the chat. It shows only:
+A pane titled **הדפסה** opens when a project starts. It pops up again when the project moves to its next stage, and when a print starts, pauses, resumes, finishes, is cancelled or hits an error. It never takes the keyboard from the chat. It shows only:
 
-- **The printer's state:** idle, heating, printing, paused, done or error.
+- **The printer's state:** ready, printing, paused, done, cancelled, busy or error, with the nozzle and bed temperatures.
 - **During a print:** a progress bar with %, layer N of M, time left and when it ends.
 - **An error,** in red, with **תקן את זה**: Claude runs the recovery in the chat.
 - **↗ SolidCraft:** Claude opens the project's design in SolidCraft, live, with the printer's loaded filaments to choose from.

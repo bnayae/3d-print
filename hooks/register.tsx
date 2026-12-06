@@ -1,8 +1,8 @@
 // The 3d-print plugin's hooks module: the "הדפסה" pane beside the chat, a band above the
 // prompt while printing, toasts on state changes, and Hebrew replies drawn right to left.
 //
-// It never commands the printer. It reads two things through the toolkit (`3dp pane where`,
-// `3dp status`) and the files the skills write (pane.json, build.json), and it
+// It never commands the printer. It reads through the toolkit (`3dp pane where`, `3dp status`,
+// `3dp app where`) and the state file the skills write (pane.json), and it
 // talks back to Claude only by submitting a chat message ($.prompt.submit), which Claude
 // handles like a typed one, with its own checks.
 

@@ -171,7 +171,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
     if a.command == "solidcraft-materials":
         printer = status.read_status(load_printer_config())
         if not printer.get("reachable"):
-            raise EnvironmentProblem("The printer is not reachable, so the filaments can't be read",
+            why = f" ({printer['reason']})" if printer.get("reason") else ""
+            raise EnvironmentProblem(f"The printer can't be read, so neither can its filaments{why}",
                                      hint="Keep the materials the design already has; sync again when the printer is on.")
         return {"materials": solidcraft.plan_materials(printer.get("slots") or [], a.existing)}, None
     if a.command == "status":

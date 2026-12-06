@@ -360,3 +360,11 @@ def test_solidcraft_materials_with_the_printer_off(monkeypatch, capsys):
     monkeypatch.setattr(cli.status, "read_status", lambda cfg: {"reachable": False, "state": "unreachable"})
     code, out = _cli(capsys, "solidcraft-materials")
     assert code == 3 and not out["ok"] and out["hint"]
+
+
+def test_solidcraft_materials_says_why_the_printer_cant_be_read(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_printer_config", lambda: None)
+    monkeypatch.setattr(cli.status, "read_status",
+                        lambda cfg: {"reachable": False, "state": "unknown", "reason": "AD5X_SERIAL is not set"})
+    code, out = _cli(capsys, "solidcraft-materials")
+    assert code == 3 and "AD5X_SERIAL is not set" in out["error"]

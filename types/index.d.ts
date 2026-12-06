@@ -37,19 +37,6 @@ export type PrinterStatus = {
   active_slot?: number | null
 }
 
-/** print/build.json, written by `3dp build`. */
-export type Build = {
-  seconds?: number
-  total_g?: number
-  used_g?: number[]
-  colours?: string[]
-  mapping?: { tool: number; slot: number }[]
-  /** The OrcaSlicer project (.3mf) the build sliced; absolute, or relative to the project folder. */
-  project?: string
-  /** The print file (.gcode.3mf) the build made: what the printer will print. */
-  package?: string
-}
-
 export type Snapshot = {
   pane: PaneFile | null
   status: PrinterStatus | null

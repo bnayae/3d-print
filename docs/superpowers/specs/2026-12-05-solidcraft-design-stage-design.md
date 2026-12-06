@@ -44,7 +44,7 @@ The print pane should shrink to what matters while printing (did it start, how f
 
 ## Anti-goals (a failure even if it works)
 
-- Work done headless while the user thinks they are watching: the skill checks `version.mode` and says plainly when it is not live.
+- Work done headless while the user thinks they are watching: the skill reads the mode (the server's `Backend:` line, or the headless note on replies) and says plainly when it is not live.
 - A design that discards the user's unsaved work in SolidCraft: `new_design` and `open` only after asking, as SolidCraft's own guide says.
 - A part that can't print: a wall thinner than the nozzle can lay, a grip that comes apart, a part bigger than the bed. The skill checks against `design-for-print.md` before export.
 - SolidCraft installed at user scope, or written into `~/.claude.json`.
@@ -60,10 +60,10 @@ The print pane should shrink to what matters while printing (did it start, how f
 
 ### 1. Connecting SolidCraft (plugin MCP server)
 
-- `.claude-plugin/plugin.json` gets a second entry in `mcpServers`, `solidcraft`, started through the toolkit: `uv run --project ${CLAUDE_PLUGIN_ROOT}/toolkit 3dp solidcraft-mcp`.
-- `3dp solidcraft-mcp` finds the CLI. In order: `SOLIDCRAFT_CLI`, then `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli`, then the app found by bundle id (`mdfind`). It then replaces itself with `solidcraft-cli mcp --allow-path <projects folder>`, where the projects folder comes from the same config `3dp env` uses.
+- `.claude-plugin/plugin.json` gets a second entry in `mcpServers`, `solidcraft`, started through the toolkit: `uv run --project ${CLAUDE_PLUGIN_ROOT}/toolkit python -m print3d.solidcraft` (a module, not a `3dp` command: its stdout is the MCP channel, so it must never print the JSON envelope).
+- `print3d.solidcraft` finds the CLI. In order: `SOLIDCRAFT_CLI`, then `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli`, then the app found by bundle id (`mdfind`). It then replaces itself with `solidcraft-cli mcp --allow-path <projects folder>`, where the projects folder comes from the same config `3dp env` uses, plus a second `--allow-path` for the folder Claude runs in when that lies outside the projects folder (never the home folder or root).
 - If SolidCraft is not installed, it exits with one clear line on stderr, so `/mcp` shows why the server failed. Nothing else in the plugin depends on it.
-- **Live by default:** the skill opens the app (`open -a SolidCraft`, with the project's `.sc` file if there is one) **before** the first design call. Then it calls `version` and checks `mode`. If the server already started headless with work in it, the skill saves that work to the project, opens the file in the app, and goes on live.
+- **Live by default:** the skill opens the app (`open -a SolidCraft`, with the project's `.sc` file if there is one) **before** the first design call. Then it reads the mode from the server's instructions (`Backend: connected to the SolidCraft app`) or the headless note on replies. If the server already started headless with work in it, the skill saves that work to the project, opens the file in the app, and goes on live.
 
 ### 2. The `print-design` skill
 
@@ -103,7 +103,7 @@ The print pane should shrink to what matters while printing (did it start, how f
 ### 4. Routing and setup
 
 - **`print-project`:** the "find a model, or design one" stage offers both. Design goes to `print-design`.
-- **`print-setup`:** `3dp env --check` adds a `SolidCraft` check (CLI found, version). Its fix line says how to get it (solidcraft.io).
+- **`print-setup`:** `3dp env --check` adds a `SolidCraft` check (CLI found). Its fix line says how to get it (solidcraft.io).
 - **`install-3d-print`** (user level): after installing the plugin in a folder, it reports whether SolidCraft is installed. No other change, since the server comes with the plugin.
 - **CLAUDE.md blocks** written by `3dp env` and `3dp init`: add `print-design` to the list of skills.
 
@@ -132,11 +132,11 @@ The **הדפס** button is named in several rules that must change in the same c
 
 ## Testing
 
-- **Toolkit:** `3dp solidcraft-mcp` finds the CLI in each of the three ways and builds the right command line (exec mocked). It fails with a clear message when SolidCraft is missing. The `env` check reports SolidCraft.
+- **Toolkit:** `print3d.solidcraft` finds the CLI in each of the three ways and builds the right command line (exec mocked). It fails with a clear message when SolidCraft is missing. The `env` check reports SolidCraft.
 - **Hooks:** pane tests updated to the new contents. The SolidCraft button submits its chat message. The right-to-left layout guard stays.
 - **Filament sync:** a pure function from the `ad5x` slots to the material list (name, colour, density; empty slots skipped; a changed spool becomes an edit, not a new material), unit-tested in the toolkit as `3dp solidcraft-materials`, so the skill passes its output straight to `material.create` / `material.edit`.
 - **By hand, once** (needs the app, not the printer):
-  - A new session in a project folder: the `solidcraft` server is connected, and `version.mode` reads as bridged with SolidCraft open.
+  - A new session in a project folder: the `solidcraft` server is connected, and its instructions read `Backend: connected to the SolidCraft app` with SolidCraft open.
   - Design a 30 mm test box live; `save` and export into `source/` succeed (checks that `--allow-path` holds when bridged).
   - The slot materials appear in SolidCraft's Physical Material menu, and assigning one colours the box. Reading slots works while the printer prints.
   - `3dp build` takes the exported STL.
@@ -150,5 +150,5 @@ The **הדפס** button is named in several rules that must change in the same c
 ## Left to the builder
 
 - The exact Hebrew labels in the pane and the skill's example messages.
-- How `3dp solidcraft-mcp` reads the projects folder (the same helper `3dp env` uses).
+- How `print3d.solidcraft` reads the projects folder (the same helper `3dp env` uses).
 - Whether `print-design`'s trigger list needs tuning after the first real sessions.

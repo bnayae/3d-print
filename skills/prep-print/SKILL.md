@@ -89,7 +89,7 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 ```
 
 - **Pane:** before building, `--stage slice --todo-claude "חותך את המודל"`.
-- `--slots`: the Step 1 slot of each filament, in order; build.json records it as the mapping, and the pane preselects it.
+- `--slots`: the Step 1 slot of each filament, in order; build.json records it as the mapping, which the upload uses.
 
 - `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`**, so the colours in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
 - Scale: `--scale` takes one factor (`0.8` or `80%`) or X,Y,Z factors from the viewer's choice; `--fit bed` picks the largest size that fits with a 5 mm margin. Never both.

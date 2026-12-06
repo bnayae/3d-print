@@ -2,11 +2,10 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { endsAt, fixMessage, formatMinutes, solidcraftMessage, stageOf } from './logic'
+import { endsAt, fixMessage, formatMinutes, solidcraftMessage } from './logic'
 
 const STATE = '/state/3d-print/pane.json'
 const VIEWS = '/p/hat/preview/pane/views.json'
-const BUILD = '/p/hat/print/build.json'
 
 const PANE = {
   plugin: '3d-print',
@@ -38,7 +37,6 @@ type World = {
   pane?: Record<string, unknown>
   status?: Record<string, unknown>
   views?: boolean
-  build?: Record<string, unknown>
   mtimes?: Record<string, number>
   app?: Record<string, unknown>
   openAppFails?: boolean
@@ -60,7 +58,6 @@ function world(on: On, w: World) {
     for (const k of ['000', '045', '090', '135', '180', '225', '270', '315', 'top', 'bottom'])
       files[`/p/hat/preview/pane/view-${k}.svg`] = `<svg xmlns="http://www.w3.org/2000/svg"><title>${k}</title></svg>`
   }
-  if (w.build) files[BUILD] = JSON.stringify(w.build)
   on('fs.read', (_, e) => {
     const text = files[e.path]
     if (text === undefined) throw new Error(`no file ${e.path}`)
@@ -142,15 +139,11 @@ test('logic', () => {
   expect(formatMinutes(7200)).toBe('שעתיים')
   const now = new Date(2026, 11, 2, 14, 0, 0).getTime()
   expect(endsAt(now, 540)).toBe('14:09')
-  expect(stageOf(null, null)).toBe('idea')
   expect(solidcraftMessage('/p/hat')).toBe(
     'פתח את העיצוב ב-SolidCraft (מחלונית ההדפסה).\nprint-pane: {"action":"open-solidcraft","project":"/p/hat"}')
 })
 
-// ---------- talking back to Claude (Task 5) ----------
-
-const BUILD_JSON = { seconds: 540, total_g: 38, used_g: [20.5, 17.5], project: 'print/hat.3mf', colours: ['#FFFFFF', '#161616'],
-                     mapping: [{ tool: 0, slot: 1 }, { tool: 1, slot: 2 }] }
+// ---------- talking back to Claude ----------
 
 test('fix button sends the error to Claude', async ($, on) => {
   const w = world(on, { pane: {}, status: { ...READY, state: 'error', error: 'E0103' } })
@@ -206,16 +199,6 @@ test('pops up on a printer error even when the pane was never opened by hand', a
   await w.clock.advance(61_000)
   expect(w.opened.length).toBe(before + 1)
 })
-
-// ---------- collapsible model and slots ----------
-
-// ---------- cards, spools, summaries, slicer ----------
-
-// ---------- changes made in OrcaSlicer ----------
-
-const SAVED_IN_ORCA = { '/p/hat/print/hat.3mf': 2_000_000, [BUILD]: 1_000_000 }
-
-// ---------- Hebrew first: everything sits on the right ----------
 
 // ---------- the הדפסה app ----------
 
@@ -274,8 +257,9 @@ test('no project: no SolidCraft button', async ($, on) => {
 })
 
 test('the pane is only status: no stages, slots, ready card, todo or OrcaSlicer button', async ($, on) => {
-  world(on, { pane: { stage: 'ready', build: BUILD, todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } },
-              views: true, build: BUILD_JSON })
+  // A pane.json from an older plugin still names a build and a todo with a reply: none of it is drawn.
+  world(on, { pane: { stage: 'ready', build: '/p/hat/print/build.json', todo: { who: 'user', text: 'הורד', reply: 'הורדתי' } },
+              views: true })
   const ui = await open($)
   for (const key of ['stages', 'slots', 'ready', 'print', 'plate', 'open-slicer', 'open-3d', 'todo', 'reply'])
     expect(await ui.find({ key }), key).toBeUndefined()
@@ -297,6 +281,15 @@ test('the header runs right to left and the status sits on the right', async ($,
   const ui = await open($)
   expect((await ui.find({ type: 'Box', key: 'header' }))?.props.flexDirection).toBe('row-reverse')
   expect((await ui.find({ type: 'Box', key: 'status' }))?.props.alignItems).toBe('flex-end')
+  await ui.unmount()
+})
+
+test('the header buttons sit together on the left, the title on the right', async ($, on) => {
+  world(on, { pane: { stage: 'model' }, app: APP })
+  const ui = await open($)
+  const buttons = await ui.find({ type: 'Box', key: 'buttons' })
+  expect(buttons?.props.flexDirection).toBe('row-reverse')
+  expect(buttons?.children?.map(c => c.props.key)).toEqual(['open-solidcraft', 'open-app'])
   await ui.unmount()
 })
 

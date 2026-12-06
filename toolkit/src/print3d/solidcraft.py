@@ -66,6 +66,7 @@ COLOUR_NAMES: tuple[tuple[str, tuple[int, int, int]], ...] = (
 )
 DENSITY = {"PLA": 1.24, "PETG": 1.27, "ABS": 1.04, "ASA": 1.07, "TPU": 1.21}
 DEFAULT_DENSITY = 1.24
+UNKNOWN_COLOUR = "#808080"  # a slot the printer reports with no colour
 _HEX = re.compile(r"#?([0-9a-fA-F]{6})")
 
 
@@ -81,7 +82,7 @@ def colour_name(colour: str) -> str:
     """The nearest named colour in Hebrew, or the text itself when it is no colour."""
     c = _rgb(colour)
     if c is None:
-        return colour
+        return colour or "?"
     return min(COLOUR_NAMES, key=lambda e: 2 * (c[0] - e[1][0]) ** 2 + 4 * (c[1] - e[1][1]) ** 2
                + 3 * (c[2] - e[1][2]) ** 2)[0]
 
@@ -103,7 +104,7 @@ def plan_materials(slots: list[dict], existing: list[str]) -> list[dict]:
         n, colour = int(s["slot"]), s.get("colour", "")
         rgb = _rgb(colour)
         item = {"op": "create", "slot": n, "name": material_name(n, s.get("material", ""), colour),
-                "color": "#%02X%02X%02X" % rgb if rgb else colour,
+                "color": "#%02X%02X%02X" % rgb if rgb else UNKNOWN_COLOUR,
                 "density_g_cm3": DENSITY.get((s.get("material") or "").upper(), DEFAULT_DENSITY)}
         old = next((e for e in existing if e.startswith(_slot_prefix(n) + " ") or e == _slot_prefix(n)), None)
         if old is not None:

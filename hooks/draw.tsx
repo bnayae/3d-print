@@ -55,14 +55,16 @@ function ageLine(el: ElementTable, m: ViewModel) {
   return <Text key="age" dir={RTL} dimColor>עודכן לפני {m.statusAgeS} שניות</Text>
 }
 
-/** The title row: the title on the right; on the left ↗ SolidCraft (with a project) and ↗ the הדפסה app. */
+/** The title row: the title on the right; together on the left ↗ SolidCraft (with a project) and ↗ the הדפסה app. */
 function header(el: ElementTable, m: ViewModel, act: Actions, title: string, size?: 'heading') {
   const { Box, Text, Button } = el
   return (
     <Box key="header" flexDirection="row-reverse" justifyContent="space-between" alignItems="center" gap={1}>
       <Text dir={RTL} bold size={size}>{title}</Text>
-      {m.pane ? <Button key="open-solidcraft" label="↗ SolidCraft" onPress={act.openSolidcraft} /> : null}
-      {m.appUrl ? <Button key="open-app" label="↗ אפליקציה" onPress={act.openApp} /> : null}
+      <Box key="buttons" flexDirection="row-reverse" gap={1}>
+        {m.pane ? <Button key="open-solidcraft" label="↗ SolidCraft" onPress={act.openSolidcraft} /> : null}
+        {m.appUrl ? <Button key="open-app" label="↗ אפליקציה" onPress={act.openApp} /> : null}
+      </Box>
     </Box>
   )
 }
