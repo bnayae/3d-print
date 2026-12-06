@@ -18,9 +18,9 @@ Changes ≈ the sum, over all layers, of (number of colours on that layer − 1)
 
 ## Choose, in this order
 
-1. **Separate parts → one colour per plate.** When the colours are on parts that are already separate (separate STL files, or pieces that are assembled after printing), print all the parts of one colour on one plate, then the next colour on the next plate. Zero changes. The cost is a plate swap between prints, done by the user anyway.
+1. **Separate parts → one colour per plate.** When the colours are on parts that are already separate (separate STL files, or pieces that are assembled after printing) and each part has its own spot on the bed, print all the parts of one colour on one plate, then the next colour on the next plate. Zero changes. The cost is a plate swap between prints, done by the user anyway.
 2. **Group what you can.** A model with some single-colour parts and one multi-colour part: put the single-colour parts on their own plate(s), so only the multi-colour part pays for changes.
-3. **Colour that stays in a few layers is fine.** Text or a logo on the top or bottom face, a band a few layers high, a base in one colour and the rest in another: the changes are limited to those layers. Keep these on one plate.
+3. **Colour that stays in a few layers is fine.** Text or a logo on the top or bottom face, a band a few layers high, a base in one colour and the rest in another, also when they are separate STL files stacked on each other (a ring or text sitting on a base): the changes are limited to those layers. Keep these on one plate.
 4. **Colour that runs up the whole height** (a side stripe, eyes on a figure, two colours side by side in one part): expensive. Say so with the numbers, and offer the cheaper version: as a separate part (only when we design the model, see `print-project`), fewer colours, or one colour.
 
 Never cut a single part into pieces only to save colour changes, and never change a third-party model's geometry for it without asking.

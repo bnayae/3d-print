@@ -47,9 +47,10 @@ def find_cli(env: Mapping[str, str] = os.environ, run=subprocess.run) -> Path:
 
 
 def mcp_argv(cli: Path, projects: Path, work: Path | None = None, home: Path | None = None) -> list[str]:
-    """SolidCraft may write into the projects folder, and into the work folder Claude runs in when
+    """Every tool listed (the core set leaves out screenshot, save, set_parameter and documents).
+    SolidCraft may write into the projects folder, and into the work folder Claude runs in when
     that lies outside it (the plugin can be on in any folder). Never the home folder or root."""
-    argv = [str(cli), "mcp", "--allow-path", str(projects)]
+    argv = [str(cli), "mcp", "--all-tools", "--allow-path", str(projects)]
     if work is not None:
         work, home = work.resolve(), (home or Path.home()).resolve()
         if work not in (home, Path(work.anchor)) and not work.is_relative_to(projects.resolve()):

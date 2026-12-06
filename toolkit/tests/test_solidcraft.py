@@ -48,7 +48,7 @@ def test_find_cli_not_installed(tmp_path, monkeypatch):
 def test_mcp_argv_allows_the_projects_folder_as_one_argument():
     projects = Path("/Users/x/Documents/3d print/פרויקטים")
     assert solidcraft.mcp_argv(Path("/A/solidcraft-cli"), projects) == \
-        ["/A/solidcraft-cli", "mcp", "--allow-path", str(projects)]
+        ["/A/solidcraft-cli", "mcp", "--all-tools", "--allow-path", str(projects)]
 
 
 def test_main_without_solidcraft_exits_1_with_the_hint_on_stderr(monkeypatch, capsys, tmp_path):
@@ -69,7 +69,7 @@ def test_main_execs_the_server(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
     solidcraft.main()
-    assert calls == [(str(cli), [str(cli), "mcp", "--allow-path", str(tmp_path / "p")])]
+    assert calls == [(str(cli), [str(cli), "mcp", "--all-tools", "--allow-path", str(tmp_path / "p")])]
 
 
 def test_colour_name():
@@ -112,20 +112,20 @@ def test_slot_10_is_not_mistaken_for_slot_1():
 def test_mcp_argv_also_allows_a_work_folder_outside_the_projects(tmp_path):
     projects, work = tmp_path / "projects", tmp_path / "elsewhere" / "גינה"
     assert solidcraft.mcp_argv(Path("/A/cli"), projects, work, home=tmp_path / "home") == \
-        ["/A/cli", "mcp", "--allow-path", str(projects), "--allow-path", str(work)]
+        ["/A/cli", "mcp", "--all-tools", "--allow-path", str(projects), "--allow-path", str(work)]
 
 
 def test_mcp_argv_skips_a_work_folder_inside_the_projects(tmp_path):
     projects = tmp_path / "projects"
     assert solidcraft.mcp_argv(Path("/A/cli"), projects, projects / "hat", home=tmp_path / "home") == \
-        ["/A/cli", "mcp", "--allow-path", str(projects)]
+        ["/A/cli", "mcp", "--all-tools", "--allow-path", str(projects)]
 
 
 def test_mcp_argv_never_allows_the_home_folder_or_root(tmp_path):
     projects, home = tmp_path / "projects", tmp_path / "home"
     for work in (home, Path("/")):
         assert solidcraft.mcp_argv(Path("/A/cli"), projects, work, home=home) == \
-            ["/A/cli", "mcp", "--allow-path", str(projects)]
+            ["/A/cli", "mcp", "--all-tools", "--allow-path", str(projects)]
 
 
 def test_main_allows_the_folder_it_starts_in(monkeypatch, tmp_path):
@@ -145,3 +145,8 @@ def test_main_allows_the_folder_it_starts_in(monkeypatch, tmp_path):
 def test_a_slot_with_no_colour_gets_a_named_grey():
     plan = solidcraft.plan_materials([{"slot": 1, "colour": "", "material": "PLA", "has_filament": True}], existing=[])
     assert plan[0]["name"] == "חריץ 1 · PLA · ?" and plan[0]["color"] == "#808080"
+
+
+def test_mcp_argv_lists_every_tool_so_screenshot_and_save_are_callable():
+    argv = solidcraft.mcp_argv(Path("/A/cli"), Path("/p"))
+    assert argv[:3] == ["/A/cli", "mcp", "--all-tools"]
