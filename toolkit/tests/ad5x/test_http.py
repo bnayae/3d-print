@@ -190,6 +190,19 @@ def test_upload_single_colour_headers(tmp_path):
     assert "materialMappings" not in seen["headers"]
 
 
+def test_upload_remote_name(tmp_path):
+    f = tmp_path / "a.gcode.3mf"
+    f.write_bytes(b"G28\n")
+    seen = {}
+
+    def handler(request):
+        seen["body"] = request.content
+        return ok(request)
+
+    client(handler).upload(f, None, remote_name="a-1207-0815.gcode.3mf")
+    assert b'filename="a-1207-0815.gcode.3mf"' in seen["body"]
+
+
 def test_upload_missing_file(tmp_path):
     with pytest.raises(BadInput):
         client(ok).upload(tmp_path / "nope.gcode", None)

@@ -37,7 +37,7 @@ Formats:
 | --- | --- |
 | `extrudeCtrl_cmd`, `homingCtrl_cmd`, `calibration_cmd` (G29 leveling) | not tested |
 | `stateCtrl_cmd setClearPlatform` | not tested |
-| `/uploadGcode` | works. The file appears in `/gcodeList` a moment after the upload returns, so poll for it. |
+| `/uploadGcode` | works. The file appears in `/gcodeList` a moment after the upload returns, so poll for it. **Never send or print a name the printer already holds:** on fw 3.1.8 that hung it on "uploading files" / "unpacking file" until a power cycle (2026-11-29, 12-03, 12-07); the same bytes under a new name worked. The `upload` tool always picks a new name. |
 | `/printGcode` with `materialMappings` | works (starts, levels first, reports `printLayer`). |
 | One-colour print from an IFS slot | **differs**: `useMatlStation false` with one mapping makes the printer go through the motions with **no filament** (`currentLoadSlot` drops to 0). Send `useMatlStation true` and `gcodeToolCnt 1`, as for multi-colour. Verified on slot 3: while warming up `currentLoadSlot` still shows the previous slot (1) for minutes, and it switches to the mapped slot when layer 1 starts, so don't judge the mapping from warm-up readings. |
 

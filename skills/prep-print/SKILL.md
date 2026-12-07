@@ -1,11 +1,11 @@
 ---
 name: prep-print
-description: This skill should be used when the user has an existing model or file and wants it sliced, uploaded or printed on the FlashForge AD5X, e.g. "slice this", "print this model", "send to printer", "start the print", or in Hebrew "הכן להדפסה", "תדפיס את זה", "שלח למדפסת", "תתחיל הדפסה". It shows the model in the 3D viewer, builds the .gcode.3mf with 3dp, maps colours to IFS slots, and after one "ready to print" message and one OK uploads and starts the print.
+description: This skill should be used when the user has an existing model or file and wants it sliced, uploaded or printed on the FlashForge AD5X, e.g. "slice this", "print this model", "send to printer", "start the print", or in Hebrew "הכן להדפסה", "תדפיס את זה", "שלח למדפסת", "תתחיל הדפסה". It shows the model in the 3D viewer, builds the .gcode.3mf with 3dp, maps colours to IFS slots, then uploads and starts the print straight away, without asking for an OK.
 ---
 
 # prep-print: from model to a started print
 
-Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots, **as fast as possible after the user approves the model in the viewer**. The user replies twice: once to choose the size in the viewer, once to say "print".
+Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots, **as fast as possible after the user approves the model in the viewer**. The user replies once, to choose the size in the viewer. After the build Claude prints without asking (user decision, 2026-12-07: the print OK was annoying).
 
 This skill needs an existing model (STL in the project's `source/`) or a built `.gcode.3mf`. For a vague idea ("I want to print something") or to start or resume a project, use `print-project` first.
 
@@ -23,7 +23,7 @@ This skill needs an existing model (STL in the project's `source/`) or a built `
 
 Claude does every printer action the network API allows; the user does only hands-on work (placing a spool, inserting a filament tip, removing a print, cleaning the plate).
 
-- **Starting a print** (upload, clear plate when needed, start) takes **one** explicit OK: a reply to the Step 4 message, which names those actions. An answer to any other question never counts as that OK.
+- **Starting a print** (upload, clear plate when needed, start) takes **no OK** (user decision, 2026-12-07, replacing the one "ready to print" OK of 2026-12-02). Once the build is done, Claude goes straight to Step 4. It stops only for the cases Step 4 names.
 - Any other physical action (load or unload a slot, heat, level, cancel ...): recommend + why in one sentence → one OK → act → verify (result fields, `printer_status`, `camera_snapshot`) → report. On failure, use `print-watch`'s `references/recovery.md`.
 
 ## Running the toolkit
@@ -52,7 +52,7 @@ Show the result as one line in the Step 3a message, e.g. "white → slot 1, red 
 
 Only when the model has a mechanism (hinge, snap fit, thread, press fit, moving parts) and it was never printed: in the Step 3a message, offer a small test piece of that feature first (minutes, and it saves a failed big print). Otherwise say nothing.
 
-**What the user sees is what prints.** A test piece (a feature test, a two-colour check, any file other than the model in the viewer) is a different object. Before its ready message, show it: a viewer of the test piece itself (`3dp preview` on its project), and say in one line what it is, its size and why ("קוביית בדיקה קטנה, 20×20×4 מ״מ, לא הגליל: בודקת שהחלפת הצבע ללבן עובדת"). Set the pane's `--viewer-url` to that viewer; never leave the full model's viewer on the pane while a test piece is ready. (2026-12-02: a two-colour test printed while the pane and viewer showed the full reel, and the user could not tell what was printing.)
+**What the user sees is what prints.** A test piece (a feature test, a two-colour check, any file other than the model in the viewer) is a different object. Before printing it, show it: a viewer of the test piece itself (`3dp preview` on its project), and say in one line what it is, its size and why ("קוביית בדיקה קטנה, 20×20×4 מ״מ, לא הגליל: בודקת שהחלפת הצבע ללבן עובדת"). Set the pane's `--viewer-url` to that viewer; never leave the full model's viewer on the pane while a test piece is ready. (2026-12-02: a two-colour test printed while the pane and viewer showed the full reel, and the user could not tell what was printing.)
 
 ## Step 3: view, size and build
 
@@ -106,43 +106,35 @@ When the user asks, Claude opens the project in OrcaSlicer; the user may change 
 
 - **`3dp build` refuses** to overwrite a project saved after the last build (exit 2, the hint names `3dp reslice`). Never pass `--discard-slicer-changes` unless the user asks to start again from the STL files.
 - **Use the changes** when the user says they saved changes in OrcaSlicer, or when the build refuses: `3dp reslice "<project>/print/<name>.3mf"` slices the project as saved and packages it again; build.json keeps the slot mapping and gets the new time and grams. Then go to Step 4 with the new numbers.
-- If the user changed the colours or the number of parts in OrcaSlicer, say that the slot mapping may no longer match, and check it in the Step 4 message.
+- If the user changed the colours or the number of parts in OrcaSlicer, say that the slot mapping may no longer match, and check it before Step 4.
 
 ### 3d. Update the viewer
 
 Re-run 3a with `--build "<project>/print/build.json"` and republish the same artifact: the page now shows the exact time and filament. Record the choices (size, scale, colours, material, layer height) as **Decisions** in `SPEC.md`, and the parameters and output paths in `PROJECT.md`. Then go straight to Step 4 in the same reply.
 
-## Step 4: ready to print (one message, one OK)
+## Step 4: print it (no OK)
 
-First, silently: `printer_status` (is it ready, or still showing a completed or cancelled job?) and, only if the printer has a camera, a `camera_snapshot` of the plate (the AD5X camera is an add-on; without it, skip the picture and still ask the plate question).
+1. Silently: `printer_status`, and only if the printer has a camera, a `camera_snapshot` of the plate (the AD5X camera is an add-on). **Stop and tell the user, without starting**, only when:
+   - the printer is printing, paused or in error: say what it is doing and continue once it is ready;
+   - the camera picture shows a part or debris on the plate: say what you see; continue when they say it's clear;
+   - the glue reminder in `references/ready-to-print.md` applies: it is hands-on and must happen before the start ("add glue where the part sits and tell me"). Continue when they say done.
+   Nothing else waits: no question about the plate, no "reply print".
+2. **Pane:** `--stage ready --todo-claude "מעלה ומתחיל להדפיס"`.
+3. `upload(local_path)` with the full `.gcode.3mf` path. The printer stores it under a **new name every time** (`<name>-MMDD-HHMM.gcode.3mf`); use the name `upload` returns in every later call. Never start an older copy already on the printer and never re-send a name it holds: either hangs it on "uploading/unpacking file" until a power cycle. Check with `file_tools(name)` that `tool_count` equals the build's `tool_count` (0 means the printer did not read the colours: rebuild, don't print).
+4. `preflight(name, mappings)` with the Step 1 mapping, as `{"tool": 0, "slot": 1}` objects (tool 0-based, slot 1-based; map **every** tool, even in a single-colour file). Don't show the table when it all passes. On a ❌ other than "Printer ready" with state completed/cancelled: stop, say in one line what is wrong and the fix, and after the fix start again at item 1.
+5. If the state is completed or cancelled: `clear_plate`, then verify `printer_status` shows ready.
+6. `start_print(name, mappings, leveling, flow_calibration, first_layer_inspection)`. The mapping is required even for a single-colour file; it tells the printer which slot to feed from. Start options: `references/ready-to-print.md`.
+7. Verify: `printer_status` shows printing; a `camera_snapshot` once the first layer is down.
+8. **Pane:** `--stage printing --todo-none`. The pane and the band above the prompt now follow the print by themselves.
 
-**Pane:** `--stage ready --todo-user "השב 'הדפס'"`. The pane shows only the printer's status; the start OK comes in the chat.
+## Step 5: report (one short message)
 
-Then send **one short message** (see `references/ready-to-print.md` for the exact content and when each reminder applies):
+What started and when to look, in the format of `references/ready-to-print.md`: name, time and the clock time it ends, grams, colour → slot, start options, the name on the printer, and only the reminders that apply (spool amount, a long print). With several plates, say which plate this is and what comes next; the next plate starts again at Step 3c once this one finished and the plate was cleared. Update **Status** in `PROJECT.md` (with the name on the printer) and `log.md`, and hand over to `print-watch`.
 
-- the print: name, time, grams, colour → slot, start options (leveling on or off), in two or three lines;
-- the camera picture (if there is a camera), and **the one question that always matters: is the plate empty and clean?** If the picture shows something on the plate, say so;
-- only the reminders that apply to this print (glue, spool amount). Never a list of generic questions;
-- the closing line naming what the OK does: "Reply **print** and I'll upload the file, [mark the plate as cleared,] and start."
-
-That reply is the explicit OK for the upload, the plate clearing (only when the state is completed or cancelled) and the start. A change request ("make it smaller", "use slot 3") goes back to the matching step and ends with a new Step 4 message.
-
-## Step 5: print (no further questions)
-
-After the OK, in one go:
-
-1. `upload(local_path)` with the full `.gcode.3mf` path. Verify with `list_files` that it is there and with `file_tools(file_name)` that `tool_count` equals the build's `tool_count` (0 means the printer did not read the colours: rebuild, don't print).
-2. `preflight(file_name, mappings)` with the Step 1 mapping, as `{"tool": 0, "slot": 1}` objects (tool 0-based, slot 1-based; map **every** tool, even in a single-colour file). Don't show the table when it all passes. On a ❌ other than "Printer ready" with state completed/cancelled: stop, say in one line what is wrong and the fix, and after the fix send a new Step 4 message.
-3. If the state is completed or cancelled: `clear_plate`, then verify `printer_status` shows ready.
-4. `start_print(file_name, mappings, leveling, flow_calibration, first_layer_inspection)`. The mapping is required even for a single-colour file; it tells the printer which slot to feed from.
-5. Verify: `printer_status` shows printing; a `camera_snapshot` once the first layer is down.
-6. Report in two lines: started, about how long, when to look (and, with several plates, which plate this is and what comes next). Update **Status** in `PROJECT.md`, and hand over to `print-watch`. The next plate starts again at Step 3c once this one finished and the plate was cleared.
-7. **Pane:** `--stage printing --todo-none`. The pane and the band above the prompt now follow the print by themselves.
-
-If any call fails, use `print-watch`'s `references/recovery.md`. A retry of upload, clear plate or start needs a fresh OK.
+If any call fails, use `print-watch`'s `references/recovery.md`. Retrying the upload or the start needs no OK; a retry always uploads again (a new name), never re-uses the file that failed.
 
 ## Additional resources
 
 - **`references/colour-plan.md`**: the fewest colour changes: counting them, one colour per plate for separate parts, and printing several plates in turn.
-- **`references/ready-to-print.md`**: the Step 4 message, when each reminder applies, and how the start options are chosen.
-- **`../print-watch/references/recovery.md`**: what to do when an upload, start or filament feed fails.
+- **`references/ready-to-print.md`**: when Claude waits before starting, the Step 5 report, and how the start options are chosen.
+- **`../print-watch/references/recovery.md`**: what to do when an upload, start or filament feed fails, or the printer hangs on "uploading/unpacking file".

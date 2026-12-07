@@ -74,4 +74,4 @@ A `screenshot {"source":"model","view":"iso","width":480,"height":320}` in the c
 
 ## Step 7: hand off to prep-print
 
-Continue with `prep-print`, passing each STL with its filament: `--part "<stl>:<body>:<filament number, from 1>"`, one `--colour` per filament (in filament order) and `--slots` from the materials (e.g. `--slots 2,4`). prep-print shows the viewer, builds with the hidden slicer and asks for the one OK.
+Continue with `prep-print`, passing each STL with its filament: `--part "<stl>:<body>:<filament number, from 1>"`, one `--colour` per filament (in filament order) and `--slots` from the materials (e.g. `--slots 2,4`). prep-print shows the viewer, builds with the hidden slicer and starts the print without asking.

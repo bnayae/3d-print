@@ -1,18 +1,25 @@
-# The "ready to print" message
+# Starting a print: no OK, one report
 
-prep-print Step 4 sends **one** short message after the build, in the user's language. It replaces the old pre-print question list and the filament feed test (removed at the user's request on 2026-12-02: too many questions and reassurances before every print). Its job: show what will be printed, ask the one thing Claude cannot check remotely, remind only what applies to *this* print, and get one OK.
+prep-print Step 4 starts the print as soon as the build is done, and Step 5 sends **one** short message about it, in the user's language. There is no "ready to print" question and no OK (user decision, 2026-12-07, replacing the one-OK message of 2026-12-02, which itself replaced the pre-print question list and the filament feed test). Its job: say what is printing, and remind only what applies to *this* print.
 
-## Content, in this order
+## When Claude waits before starting
 
-1. **The print, in 2–3 lines:** name, time and the clock time it ends ("about 2 h 10 min, done around 18:40"), grams, colour → slot ("white → slot 1, red → slot 2"), and the start options in plain words ("leveling: off").
-2. **The plate:** the `camera_snapshot` (only when the printer has a camera; this AD5X has none) and one question: "Is the plate empty and clean?" If the picture shows a part or debris, say what you see.
-3. **Reminders, only when they apply** (zero is normal):
-   - **Glue:** when the part touches the plate with a small area (footprint under about 20 × 20 mm), is tall and narrow (height over 3× the smallest base side), or an earlier print of this project came loose (`log.md`). "Add a thin layer of glue stick where the part sits."
-   - **Spool amount:** when one filament needs more than 100 g (`used_g` in `build.json`), or that slot ran out before (`log.md`). "Slot 2 (red) needs about 140 g; check the spool isn't nearly empty." The printer cannot see how much is left on a spool.
-   - **A long print:** more than 6 hours, one line on when it ends. No question about being home.
-4. **The OK line, naming what it does:** "Reply **print** and I'll upload the file, mark the plate as cleared, and start." Leave out "mark the plate as cleared" when `printer_status` is already ready.
+Only these stop the start (prep-print Step 4, item 1):
 
-Never add: questions with an obvious answer, a list of things that passed, "everything looks good", or a second confirmation after the user said "print".
+- the printer is busy (printing, paused, error);
+- the camera picture (when there is a camera; this AD5X has none) shows a part or debris on the plate;
+- **glue** applies: the part touches the plate with a small area (footprint under about 20 × 20 mm), is tall and narrow (height over 3× the smallest base side), or an earlier print of this project came loose (`log.md`). Glue must go on before the start, so say "add a thin layer of glue stick where the part sits and tell me", and start when they say done.
+
+Nothing else is asked.
+
+## The report, in this order
+
+1. **The print, in 2–3 lines:** name, time and the clock time it ends ("about 2 h 10 min, done around 18:40"), grams, colour → slot ("white → slot 1, red → slot 2"), the start options in plain words ("leveling: off"), and the name on the printer.
+2. **Reminders, only when they apply** (zero is normal):
+   - **Spool amount:** when one filament needs more than 100 g (`used_g` in `build.json`), or that slot ran out before (`log.md`). "Slot 2 (red) needs about 140 g; check the spool isn't nearly empty." The printer cannot see how much is left on a spool; a run-out pauses the print and `print-watch` recovers it.
+   - **A long print:** more than 6 hours, one line on when it ends.
+
+Never add: questions, a list of things that passed, or "everything looks good".
 
 ## Start options (Claude decides, states them in line 1)
 
@@ -22,11 +29,8 @@ Never add: questions with an obvious answer, a list of things that passed, "ever
 | `flow_calibration` | off | a new material or brand was just loaded (`set_slot` changed the material) |
 | `first_layer_inspection` | off | the user asks for it |
 
-The user can change any of them in their reply ("print, with leveling"); that still counts as the OK.
+The user can ask for any of them in advance ("print it with leveling").
 
 ## Example (English; send it in the user's language)
 
-> Ready: sorting hat, 2 h 10 min (done around 18:40), 38 g. White → slot 1, red → slot 2. Leveling off.
-> [camera picture] Is the plate empty and clean?
-> The brim of the hat is thin: add a thin layer of glue stick where it sits.
-> Reply **print** and I'll upload the file, mark the plate as cleared, and start.
+> Printing: sorting hat, 2 h 10 min (done around 18:40), 38 g. White → slot 1, red → slot 2. Leveling off. On the printer as sorting-hat-1207-1630.gcode.3mf.

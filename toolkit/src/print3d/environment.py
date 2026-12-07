@@ -37,10 +37,11 @@ Each sub-folder (grouping folders allowed, e.g. `harry-potter/sorting-hat`) is o
 ## How to work
 - Use the plugin's skills: `print-project` (start or resume), `print-design` (design in SolidCraft, live, with the loaded filaments as materials), `prep-print` (view, size, slice, upload, start), `print-watch` (running print, errors), `print-setup` (this environment).
 - The user does no technical steps: Claude slices, packages and configures. Show the result (3D viewer, time, filament) before printing.
-- Physical printer actions: recommend and explain, get one clear OK, act, verify, report. Starting a print is one OK, given to a short "ready to print" message, for upload, clear plate and start; other high-impact actions (cancel, heat, level) each get their own explicit OK.
-- No filament feed test before a print and no list of pre-print questions: ask only that the plate is empty and clean, plus a reminder only when it applies (glue, spool amount). No reassurance padding.
+- Starting a print (upload, clear plate, start) needs **no OK**: once the build is done, print it and report what started. Wait only when the printer is busy, the camera shows something on the plate, or glue is needed first. Every upload goes under a new name on the printer; never start an older copy already there (it hangs the printer).
+- Other physical printer actions (load, heat, level, pause, cancel): recommend and explain, get one clear OK, act, verify, report.
+- No filament feed test before a print and no pre-print questions. No reassurance padding.
 - Every print gets the 3D viewer (scale freely, fit to bed) before slicing and again with the exact estimate.
-- Keep the print pane ("הדפסה", beside the chat) current with `3dp pane set` at every stage, as the skills say. It shows the print's status and **↗ SolidCraft** (asks Claude to open the design); the start OK is the user's reply in the chat. `/print-pane` opens it.
+- Keep the print pane ("הדפסה", beside the chat) current with `3dp pane set` at every stage, as the skills say. It shows the print's status and **↗ SolidCraft** (asks Claude to open the design); it never starts a print itself. `/print-pane` opens it.
 - Third-party models: record licence, author and URL in `SPEC.md` (Model). Personal use only; never into a public repo.
 """
 

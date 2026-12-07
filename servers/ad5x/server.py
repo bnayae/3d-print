@@ -11,6 +11,7 @@ import time
 import json
 import re
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP, Image
@@ -27,6 +28,8 @@ from print3d.errors import BadInput, Print3dError
 mcp = FastMCP("ad5x")
 
 ASK = "Ask the user first: explain what it does and why, then wait for OK."
+# Starting a print (upload, clear plate, start) needs no OK: user decision, 2026-12-07.
+PRINT_START = "Part of starting a print: no OK needed, do it as soon as the print is ready."
 NOZZLE_MAX = 300
 BED_MAX = 110
 EXTRUDE_MAX = 50
@@ -232,27 +235,57 @@ def set_light(on: bool) -> str:
 
 LIST_WAIT_POLLS = 15  # ~15 s for the printer to list an uploaded file
 _sleep = time.sleep
+_now = datetime.now
+
+
+def _fresh_name(local_name: str, taken: set[str]) -> str:
+    """A name the printer has never held: `<stem>-MMDD-HHMM<ext>`, then -2, -3, ...
+
+    Sending, or printing again, a name the printer already holds hung it on
+    "uploading files" / "unpacking file" until a power cycle (2026-11-29, 12-03, 12-07);
+    the same bytes under a new name always worked. /gcodeList shows only the 10 newest
+    files, so "not listed" does not prove "not there": always use a new name.
+    """
+    stem, dot, ext = local_name.partition(".")
+    base = f"{stem}-{_now():%m%d-%H%M}"
+    name, n = f"{base}{dot}{ext}", 1
+    while name in taken:
+        n += 1
+        name = f"{base}-{n}{dot}{ext}"
+    return name
 
 
 # --------------------------------------------------------------- high-impact
-@tool(f"[high-impact] Upload a local .gcode/.gcode.3mf file to the printer (does not start it). {ASK}")
+@tool(
+    "[high-impact] Upload a local .gcode/.gcode.3mf file to the printer (does not start it). "
+    "It is stored under a new name every time (never reuse a file already on the printer: "
+    "that hangs it); use the returned name for file_tools, preflight and start_print. "
+    f"{PRINT_START}"
+)
 def upload(local_path: str) -> str:
-    http, name = _http(), Path(local_path).name
-    http.upload(Path(local_path), None)
+    http = _http()
+    name = _fresh_name(
+        Path(local_path).name, {e.get("gcodeFileName") for e in http.gcode_list()}
+    )
+    http.upload(Path(local_path), None, remote_name=name)
     # fw 3.1.8 lists a new file a moment after the upload returns; wait so the next
     # call (file_tools / preflight) sees it.
     for _ in range(LIST_WAIT_POLLS):
         entry = next((e for e in http.gcode_list() if e.get("gcodeFileName") == name), None)
         if entry is not None:
-            return f"Uploaded {name}; the printer lists it and it is ready ({entry.get('gcodeToolCnt', '?')} tool(s))."
+            return (
+                f"Uploaded as {name}; the printer lists it and it is ready "
+                f"({entry.get('gcodeToolCnt', '?')} tool(s)). Use {name} for preflight and start_print."
+            )
         _sleep(1.0)
-    return f"Uploaded {name}, but the printer has not listed it yet. Call list_files in a few seconds."
+    return f"Uploaded as {name}, but the printer has not listed it yet. Call list_files in a few seconds."
 
 
 @tool(
     "[high-impact] Start printing a stored file. mappings is a list of {tool, slot}; "
     "required for every file, single-colour ones too (colours/materials are filled in automatically). "
-    f"{ASK}"
+    "Start only a file uploaded for this print (upload's returned name), never an older copy. "
+    f"{PRINT_START}"
 )
 def start_print(
     file_name: str,
@@ -326,7 +359,10 @@ def level() -> str:
     return _tcp_command("G29")
 
 
-@tool(f"[high-impact] Tell the printer the build plate has been cleared. {ASK}")
+@tool(
+    "[high-impact] Tell the printer the build plate has been cleared. When starting a print: "
+    f"{PRINT_START} Outside a print start: {ASK}"
+)
 def clear_plate() -> str:
     return _control("stateCtrl_cmd", {"action": "setClearPlatform"})
 

@@ -1,6 +1,6 @@
 # Recovery playbooks
 
-**Retries:** a retry of a routine action may reuse the user's OK only when it follows immediately and nothing changed (same slot, same action). Any retry of a high-impact action (`start_print`, `cancel`, `clear_plate`, `pause`, `resume`, `set_temperature`, `level`, `upload`, `send_gcode`) needs a fresh summary and a fresh explicit OK.
+**Retries:** a retry of a routine action may reuse the user's OK only when it follows immediately and nothing changed (same slot, same action). Any retry of a high-impact action (`cancel`, `clear_plate` outside a print start, `pause`, `resume`, `set_temperature`, `level`, `send_gcode`) needs a fresh summary and a fresh explicit OK. Starting a print again (`upload`, `start_print`) needs no OK (user decision, 2026-12-07); it always uploads again under a new name.
 
 Each playbook: what it means (say it to the user in one or two plain sentences, in their language), what Claude checks with read-only tools, then the fix. Every physical step follows the pattern: recommend + why → one OK → act → verify → report. Tools are the ad5x MCP tools.
 
@@ -28,7 +28,7 @@ There is no feed test before a print (user decision, 2026-12-02); the load in st
 4. Hands-on, guided step by step: open the slot's tube connection at the IFS, pull the filament out of slot N, cut the tip clean at an angle (a bent or swollen tip catches), and check the 4-in-1 tube for a leftover piece of filament; push it out if one is there. Wait for the user to say done.
 5. Re-insert the tip into slot N until gripped, then `load_slot(N)` (routine, one OK). Verify `ok` and a `camera_snapshot` showing the colour at the nozzle.
 6. If it still times out: try another slot for that colour (move the spool, then `set_slot`, and use that slot in the mapping), and suggest checking the tube for kinks.
-7. If the print was paused for this, `resume` (high-impact) after a camera check. If it happened while starting a print, start again through prep-print Step 4 (a new OK).
+7. If the print was paused for this, `resume` (high-impact) after a camera check. If it happened while starting a print, start again through prep-print Step 4.
 
 ## Control refused / "Control failed"
 
@@ -66,12 +66,20 @@ If the error mentions the API or credentials instead, the printer may not be in 
 4. Next day: `camera_snapshot` and `printer_status` first. If the part is still firmly attached, `resume` (high-impact). If the part has lifted or moved, recommend `cancel` instead, then the plate-clearing steps above.
 5. After resuming, take a snapshot a few minutes later to check the new layers sit on the old ones.
 
+## Stuck on "uploading files" or "unpacking file"
+
+**What it means:** the printer hung while taking in or opening the file. Seen 2026-11-29, 12-03, 12-06 and 12-07, each time with a file name the printer already held (sent again, or printed again from its list): the stored copy is left half-written and every later try with that name hangs too. The same bytes under a new name worked every time. Signs: right after `start_print` the printer stops answering (TCP 8899 times out, HTTP 8898 and the camera refuse), ping still works.
+
+1. Ask the user to read the printer's screen. If it shows "uploading files" or "unpacking file" for more than about 5 minutes, it will not recover by itself.
+2. Hands-on: power the printer off, wait 10 seconds, turn it on. If the user can, delete the stuck file on the printer's screen (file list).
+3. `printer_status` until it is ready, then start again through prep-print Step 4: `upload` sends the file under a new name. Never `start_print` the old name again.
+
 ## File missing from `list_files`
 
-**What it means:** the printer lists only the 10 newest files; older ones drop off the list and the tools cannot find them by name.
+**What it means:** the printer lists only the 10 newest files; older ones drop off the list and the tools cannot find them by name. They may still be stored on the printer.
 
 1. Find the local `.gcode.3mf` in the project's `print/` folder (or `print/build.json` → `package`).
-2. `upload` it again (high-impact) and verify with `list_files`.
+2. `upload` it again (it gets a new name, so it never collides with a hidden older copy) and verify with `list_files`.
 
 ## Everything printed in one colour
 

@@ -69,7 +69,9 @@ class HttpClient:
         mappings: list[ToolMapping] | None,
         print_now: bool = False,
         leveling: bool = True,
+        remote_name: str | None = None,
     ) -> dict:
+        """Send a file; `remote_name` is the name the printer stores it under (default: its own)."""
         self._need_creds()
         path = Path(path)
         if not path.is_file():
@@ -92,7 +94,7 @@ class HttpClient:
                 "/uploadGcode",
                 timeout=UPLOAD_TIMEOUT,
                 headers=headers,
-                files={"gcodeFile": (path.name, f, "application/octet-stream")},
+                files={"gcodeFile": (remote_name or path.name, f, "application/octet-stream")},
             )
 
     # ------------------------------------------------------------- plumbing

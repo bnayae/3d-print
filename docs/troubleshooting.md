@@ -11,6 +11,7 @@
 | E0103 "channel N feeding timeout" | Filament did not reach the nozzle, often a leftover piece stuck in the 4-in-1 tube | Claude unloads the slot. You cut the tip clean, check that tube for a stuck piece, and re-insert. Claude loads again and resumes. |
 | Printer won't start a new job | The last print is still "on the plate" in its memory | Remove the print, confirm the plate is empty, Claude clears the plate. |
 | Everything printed in one colour | The print started without slot mapping | Cancel early, then print again; Claude always sets the mapping. |
+| Printer screen stuck on "uploading files" or "unpacking file" | The printer already held a file with that name and its copy was left half-written | Turn the printer off and on (delete the file on its screen if you can). Claude sends it again under a new name; it does that on every upload now. |
 | File missing from the printer's list | It keeps only the 10 newest files | Ask Claude to upload it again. |
 | Need to stop for the night | A pause keeps the job but the part cools | Ask Claude to pause. Next day it checks the part is still stuck down, then resumes (or cancels if it lifted). |
 

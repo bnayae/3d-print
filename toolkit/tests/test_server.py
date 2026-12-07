@@ -3,6 +3,7 @@
 import asyncio
 import importlib.util
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ EXPECTED = {
     "clear_plate", "send_gcode",
 }
 ASK = "Ask the user first: explain what it does and why, then wait for OK."
+PRINT_START = {"upload", "start_print", "clear_plate"}
 
 
 @pytest.fixture
@@ -77,7 +79,12 @@ def test_every_tool_declares_level(server):
     for t in tools(server):
         d = t.description
         assert d.startswith(("[read-only]", "[routine]", "[high-impact]")), t.name
-        if not d.startswith("[read-only]"):
+        if t.name in PRINT_START:
+            # Starting a print needs no OK (user decision, 2026-12-07); clear_plate
+            # still asks when it is used outside a print start.
+            assert "no OK needed" in d, t.name
+            assert (ASK in d) == (t.name == "clear_plate"), t.name
+        elif not d.startswith("[read-only]"):
             assert ASK in d, t.name
 
 
@@ -392,31 +399,59 @@ def test_send_gcode_description_mentions_allow_list(server):
 class SlowListingHttp(FakeHttp):
     """The AD5X lists a new file a moment after the upload returns (seen on fw 3.1.8)."""
 
-    def __init__(self, appear_after):
-        super().__init__([])
-        self.polls, self.appear_after = 0, appear_after
+    def __init__(self, appear_after, files=None):
+        super().__init__(list(files or []))
+        self.polls, self.appear_after, self.sent = 0, appear_after, None
 
-    def upload(self, path, *_):
-        self.calls.append(("upload", path.name))
+    def upload(self, path, mappings, remote_name=None):
+        self.sent = remote_name or path.name
+        self.calls.append(("upload", path.name, self.sent))
 
     def gcode_list(self):
+        if self.sent is None:  # the name check before the upload
+            return self.files
         self.polls += 1
-        return [{"gcodeFileName": "hat.gcode.3mf", "gcodeToolCnt": 1}] if self.polls >= self.appear_after else []
+        new = [{"gcodeFileName": self.sent, "gcodeToolCnt": 1}] if self.polls >= self.appear_after else []
+        return new + self.files
+
+
+def _upload(server, monkeypatch, tmp_path, http, name="hat.gcode.3mf"):
+    monkeypatch.setattr(server, "_http", lambda: http)
+    monkeypatch.setattr(server, "_sleep", lambda s: None)
+    monkeypatch.setattr(server, "_now", lambda: datetime(2026, 12, 7, 8, 15))
+    f = tmp_path / name; f.write_bytes(b"x")
+    return call(server, "upload", {"local_path": str(f)})
 
 
 def test_upload_waits_until_printer_lists_the_file(server, monkeypatch, tmp_path):
     http = SlowListingHttp(appear_after=3)
-    monkeypatch.setattr(server, "_http", lambda: http)
-    monkeypatch.setattr(server, "_sleep", lambda s: None)
-    f = tmp_path / "hat.gcode.3mf"; f.write_bytes(b"x")
-    text = call(server, "upload", {"local_path": str(f)})
+    text = _upload(server, monkeypatch, tmp_path, http)
     assert http.polls == 3 and "ready" in text and "1 tool" in text
 
 
 def test_upload_says_when_file_is_not_listed_yet(server, monkeypatch, tmp_path):
     http = SlowListingHttp(appear_after=10**6)
-    monkeypatch.setattr(server, "_http", lambda: http)
-    monkeypatch.setattr(server, "_sleep", lambda s: None)
-    f = tmp_path / "hat.gcode.3mf"; f.write_bytes(b"x")
-    text = call(server, "upload", {"local_path": str(f)})
+    text = _upload(server, monkeypatch, tmp_path, http)
     assert "has not listed it yet" in text and "list_files" in text
+
+
+def test_upload_always_sends_a_fresh_name(server, monkeypatch, tmp_path):
+    # Re-sending or re-printing a name the printer already holds hung it on
+    # "uploading/unpacking file" (2026-11-29, 12-03, 12-07); a new name always worked.
+    http = SlowListingHttp(appear_after=1)
+    text = _upload(server, monkeypatch, tmp_path, http)
+    assert http.sent == "hat-1207-0815.gcode.3mf"
+    assert "hat-1207-0815.gcode.3mf" in text and "start_print" in text
+
+
+def test_upload_avoids_a_fresh_name_already_taken(server, monkeypatch, tmp_path):
+    taken = [{"gcodeFileName": "hat-1207-0815.gcode.3mf"}, {"gcodeFileName": "hat-1207-0815-2.gcode.3mf"}]
+    http = SlowListingHttp(appear_after=1, files=taken)
+    _upload(server, monkeypatch, tmp_path, http)
+    assert http.sent == "hat-1207-0815-3.gcode.3mf"
+
+
+def test_upload_name_without_extension(server, monkeypatch, tmp_path):
+    http = SlowListingHttp(appear_after=1)
+    _upload(server, monkeypatch, tmp_path, http, name="plain")
+    assert http.sent == "plain-1207-0815"
