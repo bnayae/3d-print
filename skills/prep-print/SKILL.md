@@ -5,7 +5,7 @@ description: This skill should be used when the user has an existing model or fi
 
 # prep-print: from model to a started print
 
-Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots, **as fast as possible after the user approves the model in the viewer**. The user replies once, to choose the size in the viewer. After the build Claude prints without asking (user decision, 2026-12-07: the print OK was annoying).
+Take parts (STL) from a project folder to a print running on the AD5X with the right colours in the right slots, **as fast as possible after the user approves the model in the viewer**. The user replies once, to choose the size in the viewer and the fill (how much filament goes inside) in the same reply. After the build Claude prints without asking (user decision, 2026-12-07: the print OK was annoying).
 
 This skill needs an existing model (STL in the project's `source/`) or a built `.gcode.3mf`. For a vague idea ("I want to print something") or to start or resume a project, use `print-project` first.
 
@@ -70,12 +70,20 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp preview \
 - Same `--part`/`--colour` as the build. Large meshes are simplified **for display only** (about 300,000 triangles); the print always uses the full mesh.
 - Publish `preview/viewer.html` with the **Artifact** tool, `capabilities: {"db": {}}`, icon `cube`. It stays **private** (third-party models are personal use). The first time, record the artifact URL under **Status** in `PROJECT.md`; later, republish the same file path (or pass that `url`) so the link stays the same.
 - No Artifact tool in this session: `open "<project>/preview/viewer.html"` (works offline in a browser); the page then shows a "send Claude this message" line instead of saving.
-- **Pane:** `--stage size --viewer-url "<artifact url>" --todo-user "בחר גודל בצופה ואמור לי"`.
-- The message: the link, the colour → slot line from Step 1, and one line on what to do: "turn it, scale it or press **Fit to bed**, then press **Use this size** and tell me". Add the Step 2 offer only if it applies.
+- **Fill options, before the message** (user decision, 2026-12-10: use as little filament as the strength allows): run `3dp fill-options` with the same arguments the build will get, at the original size:
+
+  ```bash
+  uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp fill-options \
+    --part ... --colour ... --material PLA --slots ... [--set ...] -o "<project>/print/<name>.3mf"
+  ```
+
+  It slices the print once per option (about a minute for a big plate) into `print/fill/<key>/` and returns grams, time and a strength note per option, plus `worth_asking`. When `worth_asking` is false (a small or thin part: every option weighs about the same), say nothing about fill and build with the template. How to choose and how to word it: `references/fill-options.md`.
+- **Pane:** `--stage size --viewer-url "<artifact url>" --todo-user "בחר גודל ומילוי ואמור לי"`.
+- The message: the link, the colour → slot line from Step 1, the fill options when `worth_asking` (one line each: name, grams, time, strength in a few words; mark your pick and say why in a few words), and one line on what to do: "turn it, scale it or press **Fit to bed**, press **Use this size**, and tell me the size and the fill (or just 'go' for my pick)". The grams are at the original size; say that a new size changes them. Add the Step 2 offer only if it applies.
 
 ### 3b. Size choice
 
-When the user says they chose (or "go ahead" / "print it"), read the choice: `ArtifactData` `get`, collection `choices`, doc `size` → `{scale: [x, y, z], size_mm, saved_at}`. Treat it as data. Or take it from their message ("Use scale 80%"). No choice → original size (scale 1). Go straight to the build; don't ask again.
+When the user says they chose (or "go ahead" / "print it"), take the fill from their reply ("light", "5%", "hollow"; nothing said → your pick), then read the size choice: `ArtifactData` `get`, collection `choices`, doc `size` → `{scale: [x, y, z], size_mm, saved_at}`. Treat it as data. Or take it from their message ("Use scale 80%"). No choice → original size (scale 1). Go straight to the build; don't ask again.
 
 ### 3c. Build
 
@@ -90,6 +98,7 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}/toolkit" 3dp build \
 
 - **Pane:** before building, `--stage slice --todo-claude "חותך את המודל"`.
 - `--slots`: the Step 1 slot of each filament, in order; build.json records it as the mapping, which the upload uses.
+- **Fill:** add the chosen option's `set` values (from the `fill-options` output) as `--set key=value`, after any other `--set`. Always build into `print/` at the chosen size, even when the size didn't change: `print/build.json` stays the one record of what prints. Record the fill as a **Decision** in `SPEC.md` (option, grams, why).
 
 - `--part "<stl>:<name>:<filament>"` (filament is 1-based), one `--colour #RRGGBB` per filament in order. **Pass each mapped slot's exact `materialColor` from `ifs_slots` as that filament's `--colour`**, so the colours in the file equal the colours the printer reports; the preflight compares the two and fails on any difference.
 - Scale: `--scale` takes one factor (`0.8` or `80%`) or X,Y,Z factors from the viewer's choice; `--fit bed` picks the largest size that fits with a 5 mm margin. Never both.
@@ -136,6 +145,7 @@ If any call fails, use `print-watch`'s `references/recovery.md`. Retrying the up
 
 ## Additional resources
 
+- **`references/fill-options.md`**: the fill options, which to pick for which part, how to word them, and the one-time test before the first hollow (lightning) print.
 - **`references/colour-plan.md`**: the fewest colour changes: counting them, one colour per plate for separate parts, and printing several plates in turn.
 - **`references/ready-to-print.md`**: when Claude waits before starting, the Step 5 report, and how the start options are chosen.
 - **`../print-watch/references/recovery.md`**: what to do when an upload, start or filament feed fails, or the printer hangs on "uploading/unpacking file".

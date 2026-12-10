@@ -395,3 +395,13 @@ def test_reslice_warns_about_infill_that_hangs_the_printer(capsys, template, stl
     code, env, _ = run(capsys, "reslice", out)
     assert code == 0 and any("adaptivecubic" in w for w in env["warnings"])
 
+
+def test_cli_fill_options_envelope(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    code, env, _ = run(capsys, "fill-options", "--part", f"{stl}:Box:1", "--colour", "#FF0000", "--slots", "3", "-o", out)
+    assert code == 0, env.get("error")
+    keys = [o["key"] for o in env["outputs"]["options"]]
+    assert keys == ["strong", "balanced", "light", "hollow"]
+    assert (tmp_path / "print" / "fill" / "light" / "model.gcode.3mf").is_file()
+    assert "worth_asking" in env["outputs"]

@@ -9,7 +9,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from print3d import appsnap, panestate, pipeline, solidcraft, status
+from print3d import appsnap, fill, panestate, pipeline, solidcraft, status
 from print3d.config import load_printer_config
 from print3d.config import projects_dir
 from print3d.environment import run_env
@@ -64,6 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", required=True, type=Path)
     p.add_argument("-o", "--out", required=True, type=Path)
     _add_project_args(sub.add_parser("build", help="project, slice and package in one go"))
+    _add_project_args(sub.add_parser(
+        "fill-options", help="build the print with each fill option; grams and time per option"))
     sub.add_parser("status", help="printer state as JSON (read-only)")
     p = sub.add_parser("solidcraft-materials", help="the loaded filaments as SolidCraft materials to create or edit")
     p.add_argument("--existing", action="append", default=[], metavar="NAME",
@@ -183,6 +185,8 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
         return {"package": str(pipeline.package_stage(a.gcode, a.project, a.out))}, None
     args = _project_inputs(a)
     slots = pipeline.parse_slots(a.slots, len(args[1]))
+    if a.command == "fill-options":
+        return fill.fill_options(*args, pipeline.resolve_scale(args[0], a.scale, a.fit), slots), None
     return pipeline.build_all(*args, warnings, pipeline.resolve_scale(args[0], a.scale, a.fit), slots,
                               discard_slicer_changes=a.discard_slicer_changes), None  # build
 

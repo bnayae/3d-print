@@ -7,6 +7,15 @@ Our printing rules for anything we design (in SolidCraft, through `print-design`
 - FlashForge AD5X: build volume 220 × 220 × 220 mm, 0.4 mm nozzle, four filaments in the IFS (one colour per slot).
 - Every part lies on a flat print face at Z = 0 (`body.print_face`). Pick the face that needs the least support and puts the strength along the layers.
 
+## Massive parts: hollow by design
+
+The slicer can lower the fill (prep-print offers fill options), but it always prints the full skin: walls, top and bottom layers. On a big solid body that skin is most of the filament. When you design the part, make it hollow where nothing needs to be solid:
+
+- A thick base or block: shell it from below (open underside, walls 1.6–2.4 mm), when the part stands on its edges and the underside is not seen.
+- Under a wide top: ribs or posts every 15–20 mm, so the top has something to print on (the printer bridges only about 10–20 mm in mid-air).
+- Keep it solid only where screws, pegs, hooks or loads go, and around them (a boss of at least 2 walls).
+- Say the saving in one line when you show the design ("hollow underside with ribs: about 40% less filament").
+
 ## Walls and small details
 
 - Minimum wall 1.2 mm (3 lines of the 0.4 mm nozzle). Thin features at least 0.8 mm.
