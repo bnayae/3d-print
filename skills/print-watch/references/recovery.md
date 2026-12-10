@@ -66,13 +66,25 @@ If the error mentions the API or credentials instead, the printer may not be in 
 4. Next day: `camera_snapshot` and `printer_status` first. If the part is still firmly attached, `resume` (high-impact). If the part has lifted or moved, recommend `cancel` instead, then the plate-clearing steps above.
 5. After resuming, take a snapshot a few minutes later to check the new layers sit on the old ones.
 
-## Stuck on "uploading files" or "unpacking file"
+## Stuck on "uploading file" or "unpacking file"
 
-**What it means:** the printer hung while taking in or opening the file. Seen 2026-11-29, 12-03, 12-06 and 12-07, each time with a file name the printer already held (sent again, or printed again from its list): the stored copy is left half-written and every later try with that name hangs too. The same bytes under a new name worked every time. Signs: right after `start_print` the printer stops answering (TCP 8899 times out, HTTP 8898 and the camera refuse), ping still works.
+**What it means:** the printer took the file but hangs while opening it for the start. It never recovers by itself; only a power cycle clears it. There are two causes, and the fix depends on which one:
 
-1. Ask the user to read the printer's screen. If it shows "uploading files" or "unpacking file" for more than about 5 minutes, it will not recover by itself.
-2. Hands-on: power the printer off, wait 10 seconds, turn it on. If the user can, delete the stuck file on the printer's screen (file list).
-3. `printer_status` until it is ready, then start again through prep-print Step 4: `upload` sends the file under a new name. Never `start_print` the old name again.
+- **The sliced settings** (proven on 2026-12-07, the winterland landscape): a file with **adaptive cubic infill and `infill_combination` on** hung in 5 of 6 starts. A new name, leveling off, a fresh upload after a power cycle, and upload and start in one request (`printNow`) all hung too. Re-sliced with the template's crosshatch infill and no combination (the rest unchanged), it printed first time. Every file that has ever printed had crosshatch and no combination. `3dp build` and `3dp reslice` now warn about both settings.
+- **A one-off hang with a normal file** (2026-11-29 and 12-03, Real Reel, crosshatch): after a power cycle, the same bytes under a new name printed.
+
+**Signs:** right after `start_print`, `printer_status` times out (TCP 8899), HTTP 8898 and the camera refuse, ping still works. A good start also goes quiet while the file is opened, for about a minute, so silence alone proves nothing.
+
+1. **Watch, don't guess.** Poll in the background until the printer answers again, up to 5 minutes (e.g. `nc -z -G 3 <host> 8898` every 15 s). If it answers and `printer_status` shows printing, the start worked. Otherwise ask the user one thing: does the screen show heating and printing, or "uploading file"?
+2. **Power cycle** (hands-on): turn the printer off, wait 10 seconds, turn it on. If they can, delete the stuck file on the printer's screen. Then `printer_status` until it is ready.
+3. **Check the file before trying again.** Read its slicer settings: `unzip -p "<file>.gcode.3mf" Metadata/plate_1.gcode | grep -aE "^; (sparse_infill_pattern|infill_combination) ="` (or the `3dp build` warnings).
+   - **Adaptive cubic or `infill_combination = 1`:** don't send that G-code again. Build again with the same command plus `--set sparse_infill_pattern=crosshatch --set infill_combination=0` (keep the density, walls and the rest). Tell the user in one line that the time and grams change (the landscape went from 4:09 h / 196 g to 5:23 h / 225 g), then print it through prep-print Step 4.
+   - **Template infill, first hang of this file:** print it again through prep-print Step 4 (`upload` gives it a new name).
+   - **Template infill, the same file hung twice:** stop retrying. Compare its settings with a file that printed: `diff` the `; CONFIG_BLOCK_START` … `; CONFIG_BLOCK_END` part of both `plate_1.gcode` files. Change what differs back to the template's value, one setting at a time, and record each try in `log.md`. Each try costs the user a power cycle, so never try something already ruled out.
+4. **Already ruled out** as causes (2026-12-07, one change at a time): the file name, leveling, upload and start in one request, file size (a larger file printed), the long `EXCLUDE_OBJECT_DEFINE` line (`exclude_object = 0` still hung), and how much of the bed the part covers.
+5. **Last resort**, when a re-sliced file still hangs: copy the `.gcode.3mf` to a USB stick and start it on the printer's screen. That skips the network entirely and tells a file problem apart from a network one.
+
+Retrying the print needs no OK (it is a print start); the power cycle is the user's.
 
 ## File missing from `list_files`
 

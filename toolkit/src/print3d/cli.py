@@ -154,7 +154,7 @@ def _run(a, warnings: list[str]) -> tuple[dict, str | None]:
     if a.command == "pane":
         return _pane(a), None
     if a.command == "reslice":
-        return pipeline.reslice(a.project), None
+        return pipeline.reslice(a.project, warnings), None
     if a.command == "app":
         return _app(a), None
     if a.command == "solidcraft-materials":

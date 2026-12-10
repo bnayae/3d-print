@@ -99,7 +99,7 @@ It starts from `../hello-3d-print/ad5x_mcp.py` (which we wrote) and is extended.
   - `file_tools`: `gcodeToolCnt` and `gcodeToolDatas` for a stored file.
   - `preflight(file)`: the pre-print colour check from `hello-3d-print/CLAUDE.md`. It returns a table with a pass or fail per check. ~~The feed test of each needed slot~~ (removed 2026-12-02 at the user's request: no feed test before a print; `load_slot` is used only to recover a failed feed). Checking spool amounts by eye stays with the user.
 - **Starting a print, no confirmation** (user decision 2026-12-07; stated in the tool descriptions):
-  - `upload`: always stores the file under a new name (`<name>-MMDD-HHMM`, then `-2`, `-3` if taken). Re-sending or re-printing a name the printer holds hung firmware 3.1.8 on "uploading/unpacking file" until a power cycle; `/gcodeList` shows only 10 files, so a hidden copy can't be ruled out.
+  - `upload`: always stores the file under a new name (`<name>-MMDD-HHMM`, then `-2`, `-3` if taken). After a one-off hang on "uploading/unpacking file" the stored copy stayed broken and a new name fixed it; `/gcodeList` shows only 10 files, so a hidden copy can't be ruled out. Hangs caused by the slice (adaptive cubic infill with `infill_combination`, 2026-12-07) are caught at build time by `pipeline.hang_risks`.
   - `start_print(file, mapping)`: the mapping is required whenever the tool count is above 1.
   - `clear_plate`, when part of a print start.
 - **Physical tools, each needing the user's confirmation** (stated in the tool description; skills ask first):

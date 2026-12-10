@@ -37,7 +37,7 @@ Each sub-folder (grouping folders allowed, e.g. `harry-potter/sorting-hat`) is o
 ## How to work
 - Use the plugin's skills: `print-project` (start or resume), `print-design` (design in SolidCraft, live, with the loaded filaments as materials), `prep-print` (view, size, slice, upload, start), `print-watch` (running print, errors), `print-setup` (this environment).
 - The user does no technical steps: Claude slices, packages and configures. Show the result (3D viewer, time, filament) before printing.
-- Starting a print (upload, clear plate, start) needs **no OK**: once the build is done, print it and report what started. Wait only when the printer is busy, the camera shows something on the plate, or glue is needed first. Every upload goes under a new name on the printer; never start an older copy already there (it hangs the printer).
+- Starting a print (upload, clear plate, start) needs **no OK**: once the build is done, print it and report what started. Wait only when the printer is busy, the camera shows something on the plate, or glue is needed first. Every upload goes under a new name on the printer; never start an older copy already there. Never print a build that warns it may hang the printer (adaptive cubic infill or infill combination): build again with the settings the warning names. If the printer hangs on "uploading file", follow print-watch's recovery playbook.
 - Other physical printer actions (load, heat, level, pause, cancel): recommend and explain, get one clear OK, act, verify, report.
 - No filament feed test before a print and no pre-print questions. No reassurance padding.
 - Every print gets the 3D viewer (scale freely, fit to bed) before slicing and again with the exact estimate.

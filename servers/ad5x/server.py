@@ -241,10 +241,11 @@ _now = datetime.now
 def _fresh_name(local_name: str, taken: set[str]) -> str:
     """A name the printer has never held: `<stem>-MMDD-HHMM<ext>`, then -2, -3, ...
 
-    Sending, or printing again, a name the printer already holds hung it on
-    "uploading files" / "unpacking file" until a power cycle (2026-11-29, 12-03, 12-07);
-    the same bytes under a new name always worked. /gcodeList shows only the 10 newest
-    files, so "not listed" does not prove "not there": always use a new name.
+    After a hang on "uploading file" / "unpacking file" (2026-11-29, 12-03) the stored copy
+    stayed broken, and the same bytes under a new name printed. /gcodeList shows only the 10
+    newest files, so "not listed" does not prove "not there": always use a new name. A new name
+    does not fix a file whose slice settings hang the printer (adaptive cubic infill, 2026-12-07);
+    `3dp build` warns about those.
     """
     stem, dot, ext = local_name.partition(".")
     base = f"{stem}-{_now():%m%d-%H%M}"
@@ -258,8 +259,8 @@ def _fresh_name(local_name: str, taken: set[str]) -> str:
 # --------------------------------------------------------------- high-impact
 @tool(
     "[high-impact] Upload a local .gcode/.gcode.3mf file to the printer (does not start it). "
-    "It is stored under a new name every time (never reuse a file already on the printer: "
-    "that hangs it); use the returned name for file_tools, preflight and start_print. "
+    "It is stored under a new name every time (never reuse a file already on the printer); "
+    "use the returned name for file_tools, preflight and start_print. "
     f"{PRINT_START}"
 )
 def upload(local_path: str) -> str:

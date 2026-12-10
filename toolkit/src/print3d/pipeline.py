@@ -77,6 +77,30 @@ def unapplied_overrides(gcode: str, overrides: dict[str, str]) -> list[str]:
     return msgs
 
 
+# Settings in a sliced file that hung the AD5X (fw 3.1.8) on "uploading file" after the start
+# until a power cycle. 2026-12-07, the winterland landscape plate: with both on it hung in 5 of 6
+# starts, whatever the file name, leveling or upload path (upload then start, or one request);
+# re-sliced with crosshatch and no combination it printed at once. Every file that ever printed
+# had crosshatch infill and infill_combination 0. Which of the two is to blame is not known.
+HANG_RISKS = {
+    "sparse_infill_pattern": ("adaptivecubic", "crosshatch"),
+    "infill_combination": ("1", "0"),
+}
+
+
+def hang_risks(gcode: str) -> list[str]:
+    """Warnings for settings in the sliced G-code that are known to hang the printer."""
+    msgs = []
+    for key, (bad, good) in HANG_RISKS.items():
+        found = re.findall(rf"^; {re.escape(key)} = (.*)$", gcode, re.M)
+        if found and found[-1].strip() == bad:
+            msgs.append(
+                f"Setting {key}={bad} hung the AD5X on 'uploading file' in 5 of 6 starts (2026-12-07): "
+                f"don't print this file; build again with --set {key}={good} (the template's value)"
+            )
+    return msgs
+
+
 FIT_MARGIN = 5.0  # mm kept free on each side of the bed by --fit bed
 _SCALE_HINT = "Use --scale 0.8, --scale 80% or --scale X,Y,Z (e.g. 1,1,0.5), or --fit bed."
 
@@ -215,8 +239,10 @@ def build_all(
     package.unlink(missing_ok=True)
     create_project(parts, filaments, material, project, bed_centre, title, overrides, warnings, scale)
     res = slice_stage(project, project.parent / "slice")
+    gcode = Path(res.gcode).read_text(encoding="utf-8", errors="replace")
     if overrides:
-        warnings.extend(unapplied_overrides(Path(res.gcode).read_text(encoding="utf-8", errors="replace"), overrides))
+        warnings.extend(unapplied_overrides(gcode, overrides))
+    warnings.extend(hang_risks(gcode))
     package_stage(res.gcode, project, package)
     info = {
         "seconds": res.seconds,
@@ -256,7 +282,7 @@ def changed_in_slicer(project: Path) -> bool:
         return False
 
 
-def reslice(project: Path) -> dict:
+def reslice(project: Path, warnings: list[str] | None = None) -> dict:
     """Slice a project as it was last saved (OrcaSlicer changes included) and package it again.
     Keeps the slot mapping and colours of the previous build; times and grams come from this slice."""
     project = Path(project)
@@ -268,6 +294,8 @@ def reslice(project: Path) -> dict:
         prev = {}
     package = project.with_name(project.name.removesuffix(".3mf") + ".gcode.3mf")
     res = slice_stage(project, project.parent / "slice")
+    if warnings is not None:
+        warnings.extend(hang_risks(Path(res.gcode).read_text(encoding="utf-8", errors="replace")))
     package_stage(res.gcode, project, package)
     n = len(meta["filaments"])
     info = {

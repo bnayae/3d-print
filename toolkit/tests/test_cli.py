@@ -1,6 +1,7 @@
 import functools
 import json
 import zipfile
+from pathlib import Path
 
 import pytest
 import trimesh
@@ -368,3 +369,29 @@ def test_solidcraft_materials_says_why_the_printer_cant_be_read(monkeypatch, cap
                         lambda cfg: {"reachable": False, "state": "unknown", "reason": "AD5X_SERIAL is not set"})
     code, out = _cli(capsys, "solidcraft-materials")
     assert code == 3 and "AD5X_SERIAL is not set" in out["error"]
+
+
+class AdaptiveRunner(FakeRunner):
+    """Slices like the 2026-12-07 landscape plate that hung the printer."""
+
+    def __call__(self, args, **kw):
+        proc = super().__call__(args, **kw)
+        g = Path(args[args.index("--outputdir") + 1]) / "plate_1.gcode"
+        g.write_text(g.read_text(encoding="utf-8") + "; sparse_infill_pattern = adaptivecubic\n", encoding="utf-8")
+        return proc
+
+
+def test_build_warns_about_infill_that_hangs_the_printer(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=AdaptiveRunner()))
+    code, env, _ = _build(capsys, stl, tmp_path / "print" / "model.3mf")
+    assert code == 0 and any("adaptivecubic" in w for w in env["warnings"])
+
+
+def test_reslice_warns_about_infill_that_hangs_the_printer(capsys, template, stl, tmp_path, monkeypatch, fake_orca):
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=FakeRunner()))
+    out = tmp_path / "print" / "model.3mf"
+    assert _build(capsys, stl, out)[0] == 0
+    monkeypatch.setattr(orca, "slice_project", functools.partial(orca.slice_project, runner=AdaptiveRunner()))
+    code, env, _ = run(capsys, "reslice", out)
+    assert code == 0 and any("adaptivecubic" in w for w in env["warnings"])
+
